@@ -17,7 +17,7 @@ function UserCard({
 }: {
   summary: UserSummary;
   /** Referencia larga → código corto ("101"/"202"). */
-  codigoByRef: Map<string, string>;
+  codigoByRef: Map<string, any>;
 }) {
   const cuotasLabel =
     summary.cuotasPagadas === 1
@@ -62,7 +62,8 @@ export function UsersSummary({
   summaries: UserSummary[];
   apartments: Apartment[];
 }) {
-  const codigoByRef = new Map(apartments.map((a) => [a.id, a.codigo]));
+  const codigoByRef = new Map(apartments.map((a) => [a.id, a.numeroInmueble]));
+ 
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
