@@ -201,3 +201,39 @@ export function getGeneralSummary(
     avance,
   };
 }
+
+/** Próxima cuota a pagar de un apartamento (la pendiente con fecha de vencimiento más próxima). */
+export type NextPayment = {
+  valor: number;
+  /** Fecha programada de pago (ISO "YYYY-MM-DD"). */
+  fechaLimite: string;
+  /** Usuario asignado a pagar (Installment.deudorId). */
+  deudorId?: string;
+};
+
+/**
+ * Devuelve la próxima cuota PENDIENTE por fecha de vencimiento
+ * ascendente; undefined si no hay pendientes.
+ *
+ * No depende del calendario actual: simplemente toma la pendiente
+ * con `fechaLimite` más próxima (en empate, la de menor `numero`).
+ */
+export function getNextPayment(
+  cuotas: Installment[]
+): NextPayment | undefined {
+  const pendientes = cuotas
+    .filter((cuota) => cuota.estado === "pendiente")
+    .sort(
+      (a, b) =>
+        a.fechaLimite.localeCompare(b.fechaLimite) || a.numero - b.numero
+    );
+
+  const proxima = pendientes[0];
+  if (!proxima) return undefined;
+
+  return {
+    valor: proxima.valor,
+    fechaLimite: proxima.fechaLimite,
+    deudorId: proxima.deudorId,
+  };
+}

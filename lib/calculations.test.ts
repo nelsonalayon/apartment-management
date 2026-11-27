@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getApartmentSummary,
   getGeneralSummary,
+  getNextPayment,
   getUserApartmentSummary,
   getUserSummary,
 } from "@/lib/calculations";
@@ -356,5 +357,90 @@ describe("flujo de la página del apartamento", () => {
     // 4) La suma de lo pagado por cada usuario = valorPagado del resumen
     const sumaUsuarios = usuarios.reduce((total, s) => total + s.totalPagado, 0);
     expect(sumaUsuarios).toBe(resumen.valorPagado); // 7M + 6M + 3M = 16M
+  });
+});
+
+describe("getNextPayment", () => {
+  /** Cuota de prueba con los campos mínimos. */
+  const cuota = (
+    overrides: Partial<Installment> & Pick<Installment, "id" | "numero" | "fechaLimite" | "estado">
+  ): Installment => ({
+    apartmentId: "101",
+    valor: 3_000_000,
+    ...overrides,
+  });
+
+  it("devuelve la pendiente con fecha más próxima aunque no sea la de menor número", () => {
+    const cuotas: Installment[] = [
+      cuota({ id: "c1", numero: 1, fechaLimite: "2026-03-01", estado: "pendiente" }),
+      cuota({ id: "c2", numero: 2, fechaLimite: "2026-01-15", estado: "pendiente" }),
+      cuota({ id: "c3", numero: 3, fechaLimite: "2026-06-01", estado: "pendiente" }),
+    ];
+
+    const proxima = getNextPayment(cuotas);
+
+    expect(proxima).toBeDefined();
+    expect(proxima!.fechaLimite).toBe("2026-01-15"); // no gana la de menor número
+    expect(proxima!.valor).toBe(3_000_000);
+  });
+
+  it("una cuota pagada con fecha anterior no gana (se filtra)", () => {
+    const cuotas: Installment[] = [
+      cuota({ id: "c1", numero: 1, fechaLimite: "2026-01-01", estado: "pagada", userId: "ana", fechaPago: "2026-01-01" }),
+      cuota({ id: "c2", numero: 2, fechaLimite: "2026-02-01", estado: "pendiente" }),
+    ];
+
+    const proxima = getNextPayment(cuotas);
+
+    expect(proxima!.fechaLimite).toBe("2026-02-01");
+  });
+
+  it("sin pendientes → undefined", () => {
+    expect(getNextPayment([])).toBeUndefined();
+
+    const pagadas: Installment[] = [
+      cuota({ id: "c1", numero: 1, fechaLimite: "2026-01-01", estado: "pagada", userId: "ana", fechaPago: "2026-01-01" }),
+    ];
+    expect(getNextPayment(pagadas)).toBeUndefined();
+  });
+
+  it("empate de fecha → gana la de menor numero", () => {
+    const cuotas: Installment[] = [
+      cuota({ id: "c2", numero: 2, fechaLimite: "2026-02-01", estado: "pendiente" }),
+      cuota({ id: "c1", numero: 1, fechaLimite: "2026-02-01", estado: "pendiente" }),
+    ];
+
+    const proxima = getNextPayment(cuotas);
+
+    expect(proxima!.fechaLimite).toBe("2026-02-01");
+    // La de menor número (c1, número 1) gana el empate
+    expect(getNextPayment(cuotas)).toEqual({
+      valor: 3_000_000,
+      fechaLimite: "2026-02-01",
+      deudorId: undefined,
+    });
+  });
+
+  it("el resultado expone valor, fechaLimite y deudorId (undefined si la cuota no lo trae)", () => {
+    const conDeudor = getNextPayment([
+      cuota({ id: "c1", numero: 1, fechaLimite: "2026-04-01", estado: "pendiente", deudorId: "ana" }),
+    ]);
+
+    expect(conDeudor).toEqual({
+      valor: 3_000_000,
+      fechaLimite: "2026-04-01",
+      deudorId: "ana",
+    });
+
+    const sinDeudor = getNextPayment([
+      cuota({ id: "c1", numero: 1, fechaLimite: "2026-04-01", estado: "pendiente" }),
+    ]);
+
+    expect(sinDeudor).toEqual({
+      valor: 3_000_000,
+      fechaLimite: "2026-04-01",
+      deudorId: undefined,
+    });
+    expect(sinDeudor).toHaveProperty("deudorId", undefined);
   });
 });

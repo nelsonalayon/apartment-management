@@ -7,7 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { ApartmentSummary } from "@/lib/calculations";
-import { formatCOP, formatPercent } from "@/lib/format";
+import { formatCOP, formatPercent, formatDate } from "@/lib/format";
 import { ProgressBar } from "./progress-bar";
 import { cn } from "cn";
 
@@ -30,7 +30,20 @@ function Info({
 }
 
 /** Tarjeta de apartamento: el porcentaje de avance es el protagonista. */
-export function ApartmentCard({ summary }: { summary: ApartmentSummary }) {
+export function ApartmentCard({
+  summary,
+  proximoPago,
+}: {
+  summary: ApartmentSummary;
+  /** Próxima cuota pendiente; sin ella se muestran guiones en los 3 campos. */
+  proximoPago?: {
+    valor: number;
+    /** Fecha programada de pago (ISO "YYYY-MM-DD"). */
+    fechaLimite: string;
+    /** Nombre del usuario asignado a pagar; sin coincidencia → guion. */
+    usuarioNombre?: string;
+  };
+}) {
   const { apartment } = summary;
 
   return (
@@ -77,6 +90,18 @@ export function ApartmentCard({ summary }: { summary: ApartmentSummary }) {
           <Info
             label="Cuotas pendientes"
             value={String(summary.cuotasPendientes)}
+          />
+          <Info
+            label="Próximo pago"
+            value={proximoPago ? formatCOP(proximoPago.valor) : "—"}
+          />
+          <Info
+            label="Usuario a pagar"
+            value={proximoPago?.usuarioNombre ?? "—"}
+          />
+          <Info
+            label="Fecha límite de pago"
+            value={proximoPago ? formatDate(proximoPago.fechaLimite) : "—"}
           />
         </div>
       </CardContent>

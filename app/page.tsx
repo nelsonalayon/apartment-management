@@ -14,6 +14,7 @@ import { requireUser } from "@/lib/session";
 import {
   getApartmentSummary,
   getGeneralSummary,
+  getNextPayment,
   getUserSummary,
 } from "@/lib/calculations";
 
@@ -79,6 +80,10 @@ async function DashboardContent() {
   const apartmentSummaries = apartments.map((apartment) =>
     getApartmentSummary(apartment, installments, extras)
   );
+
+  // Para resolver el deudor de la próxima cuota → nombre visible.
+  const nombresById = new Map(users.map((u) => [u.id, u.nombre]));
+
   const userSummaries = users.map((user) =>
     getUserSummary(user, installments, extras)
   );
@@ -95,9 +100,26 @@ async function DashboardContent() {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold tracking-tight">Apartamentos</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          {apartmentSummaries.map((summary) => (
-            <ApartmentCard key={summary.apartment.id} summary={summary} />
-          ))}
+          {apartmentSummaries.map((summary) => {
+            const proxima = getNextPayment(
+              installments.filter((i) => i.apartmentId === summary.apartment.id)
+            );
+            return (
+              <ApartmentCard
+                key={summary.apartment.id}
+                summary={summary}
+                proximoPago={
+                  proxima && {
+                    valor: proxima.valor,
+                    fechaLimite: proxima.fechaLimite,
+                    usuarioNombre: proxima.deudorId
+                      ? nombresById.get(proxima.deudorId)
+                      : undefined,
+                  }
+                }
+              />
+            );
+          })}
         </div>
       </section>
 

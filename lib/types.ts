@@ -44,6 +44,8 @@ export type Installment = {
   estado: InstallmentState;
   /** Usuario que pagó. Solo presente cuando estado === "pagada". */
   userId?: string;
+  /** Usuario asignado a pagar la cuota (columna BD `quien_debe_pagar`); presente también en las pendientes. */
+  deudorId?: string;
   /** Fecha en que se realizó el pago (ISO "YYYY-MM-DD"). Solo cuando está pagada. */
   fechaPago?: string;
 };

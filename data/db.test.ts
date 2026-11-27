@@ -18,7 +18,7 @@ vi.mock("mysql2/promise", () => ({
   },
 }));
 
-import { getApartments } from "@/data/db";
+import { getApartments, getInstallments } from "@/data/db";
 
 /** Apartamento con los campos de consignación que se esperan (T02). */
 type ApartamentoConVinculos = Apartment & {
@@ -76,5 +76,61 @@ describe("getApartments — link_consignacion y numeroInmueble", () => {
     const a = (await getApartments())[0] as ApartamentoConVinculos;
     expect(a.linkConsignacion).toBeUndefined();
     expect(a.numeroInmueble).toBeUndefined();
+  });
+});
+
+describe("getInstallments — deudorId", () => {
+  beforeEach(() => {
+    queryMock.mockReset();
+  });
+
+  it("el SELECT incluye c.quien_debe_pagar", async () => {
+    queryMock.mockResolvedValue([[]]);
+    await getInstallments();
+
+    const sql = String(queryMock.mock.calls[0][0]);
+    expect(sql).toContain("c.quien_debe_pagar");
+  });
+
+  it("una cuota pendiente expone deudorId y no userId", async () => {
+    queryMock.mockResolvedValue([
+      [
+        {
+          idcuota: 10,
+          numero_cuota: 3,
+          referenciaApto: "Torre 1",
+          valor_cuota: 5000000,
+          fecha_vencimiento: "2026-03-01",
+          estado: "pendiente",
+          quien_debe_pagar: 2,
+          fecha_pago: null,
+        },
+      ],
+    ]);
+
+    const cuota = (await getInstallments())[0];
+    expect(cuota.deudorId).toBe("2");
+    expect(cuota.userId).toBeUndefined();
+  });
+
+  it("una cuota pagada conserva userId y además expone deudorId", async () => {
+    queryMock.mockResolvedValue([
+      [
+        {
+          idcuota: 11,
+          numero_cuota: 4,
+          referenciaApto: "Torre 1",
+          valor_cuota: 5000000,
+          fecha_vencimiento: "2026-04-01",
+          estado: "pagada",
+          quien_debe_pagar: 1,
+          fecha_pago: "2026-01-10",
+        },
+      ],
+    ]);
+
+    const cuota = (await getInstallments())[0];
+    expect(cuota.deudorId).toBe("1");
+    expect(cuota.userId).toBe("1");
   });
 });

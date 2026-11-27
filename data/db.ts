@@ -151,6 +151,8 @@ export async function getInstallments(): Promise<Installment[]> {
       valor: row.valor_cuota,
       fechaLimite: row.fecha_vencimiento,
       estado: pagada ? "pagada" : "pendiente",
+      deudorId:
+        row.quien_debe_pagar != null ? String(row.quien_debe_pagar) : undefined,
       ...(pagada && {
         userId: String(row.quien_debe_pagar),
         fechaPago: row.fecha_pago ?? undefined,
