@@ -21,12 +21,11 @@ export function PaymentLink({ apartment }: { apartment: Apartment }) {
     (apartment.numeroInmueble != null
       ? "&inmueble=" + encodeURIComponent(String(apartment.numeroInmueble))
       : "");
-    console.log("this is apartment : " + JSON.stringify(apartment));
 
   return (
     <Card className="max-w-md">
       <CardHeader>        
-        <CardTitle>Link para el pago de la cuota del apartamento {apartment.numeroInmueble}</CardTitle>
+        <CardTitle>Link de pago <br /> <br /> los siguientes datos son requeridos para hacer el pago:</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
