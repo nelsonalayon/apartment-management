@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ApartmentCard } from "@/components/dashboard/apartment-card";
 import { Header } from "@/components/dashboard/header";
+import { ProjectLinks } from "@/components/dashboard/project-links";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { SummaryHero } from "@/components/dashboard/summary-hero";
 import { UsersSummary } from "@/components/dashboard/users-summary";
@@ -35,6 +36,7 @@ export default function Home() {
         <p className="text-muted-foreground">
           Estado de los pagos de los apartamentos 
         </p>
+        <ProjectLinks />
       </div>
 
       <Suspense fallback={<DashboardLoading />}>
