@@ -17,7 +17,7 @@ function UserCard({
 }: {
   summary: UserSummary;
   /** Referencia larga → código corto ("101"/"202"). */
-  codigoByRef: Map<string, any>;
+  codigoByRef: Map<string, number | undefined>;
 }) {
   const cuotasLabel =
     summary.cuotasPagadas === 1
