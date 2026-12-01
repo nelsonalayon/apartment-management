@@ -33,6 +33,8 @@ export type PaymentRow =
       fechaLimite: string;
       estado: InstallmentState;
       userId?: string;
+      /** Quien debe pagar la cuota (`cuotas.quien_debe_pagar`), presente también en las pendientes. */
+      deudorId?: string;
       fechaPago?: string;
     };
 
@@ -69,6 +71,7 @@ export function buildPaymentRows(
       fechaLimite: cuota.fechaLimite,
       estado: cuota.estado,
       userId: cuota.userId,
+      deudorId: cuota.deudorId,
       fechaPago: cuota.fechaPago,
     }));
 

@@ -108,7 +108,7 @@ export function InstallmentsTable({
                   Fecha programada
                 </TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead>Usuario</TableHead>
+                <TableHead>Responsable</TableHead>
                 <TableHead className="hidden sm:table-cell">
                   Fecha de pago
                 </TableHead>
@@ -146,9 +146,18 @@ export function InstallmentsTable({
                       <StatusBadge estado={fila.estado} />
                     </TableCell>
                     <TableCell>
-                      {fila.estado === "pagada"
-                        ? (nombreUsuario(fila.userId) ?? "—")
-                        : "—"}
+                      {fila.estado === "pagada" ? (
+                        <>
+                          {nombreUsuario(fila.userId) ?? "—"}
+                          {fila.deudorId && fila.deudorId !== fila.userId && (
+                            <span className="block text-xs text-muted-foreground">
+                              resp. {nombreUsuario(fila.deudorId)}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        nombreUsuario(fila.deudorId) ?? "—"
+                      )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {fila.fechaPago ? formatDate(fila.fechaPago) : "—"}

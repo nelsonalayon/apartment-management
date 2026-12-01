@@ -64,6 +64,43 @@ describe("buildPaymentRows", () => {
 
     expect(filas[0]).toMatchObject({ tipo: "extra", concepto: "—" });
   });
+
+  it("una cuota pendiente transporta deudorId (y userId queda undefined)", () => {
+    const pendiente: Installment = {
+      id: "p1",
+      numero: 1,
+      apartmentId: "101",
+      valor: 3_000_000,
+      fechaLimite: "2026-01-15",
+      estado: "pendiente",
+      deudorId: "maria",
+    };
+    const fila = buildPaymentRows([pendiente], [])[0];
+
+    expect(fila).toMatchObject({ tipo: "cuota", deudorId: "maria" });
+    expect(fila.tipo === "cuota" && fila.userId).toBeUndefined();
+  });
+
+  it("una cuota pagada transporta deudorId y userId aunque sean distintos", () => {
+    const pagada: Installment = {
+      id: "g1",
+      numero: 2,
+      apartmentId: "101",
+      valor: 3_000_000,
+      fechaLimite: "2026-02-15",
+      estado: "pagada",
+      userId: "nelson",
+      fechaPago: "2026-02-10",
+      deudorId: "maria",
+    };
+    const fila = buildPaymentRows([pagada], [])[0];
+
+    expect(fila).toMatchObject({
+      tipo: "cuota",
+      userId: "nelson",
+      deudorId: "maria",
+    });
+  });
 });
 
 describe("filterRowsByEstado", () => {
