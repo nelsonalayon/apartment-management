@@ -382,6 +382,7 @@ describe("getNextPayment", () => {
     expect(proxima).toBeDefined();
     expect(proxima!.fechaLimite).toBe("2026-01-15"); // no gana la de menor número
     expect(proxima!.valor).toBe(3_000_000);
+    expect(proxima!.id).toBe("c2"); // el id de la cuota elegida (resalte en la tabla)
   });
 
   it("una cuota pagada con fecha anterior no gana (se filtra)", () => {
@@ -415,18 +416,20 @@ describe("getNextPayment", () => {
     expect(proxima!.fechaLimite).toBe("2026-02-01");
     // La de menor número (c1, número 1) gana el empate
     expect(getNextPayment(cuotas)).toEqual({
+      id: "c1",
       valor: 3_000_000,
       fechaLimite: "2026-02-01",
       deudorId: undefined,
     });
   });
 
-  it("el resultado expone valor, fechaLimite y deudorId (undefined si la cuota no lo trae)", () => {
+  it("el resultado expone id, valor, fechaLimite y deudorId (undefined si la cuota no lo trae)", () => {
     const conDeudor = getNextPayment([
       cuota({ id: "c1", numero: 1, fechaLimite: "2026-04-01", estado: "pendiente", deudorId: "ana" }),
     ]);
 
     expect(conDeudor).toEqual({
+      id: "c1",
       valor: 3_000_000,
       fechaLimite: "2026-04-01",
       deudorId: "ana",
@@ -437,10 +440,13 @@ describe("getNextPayment", () => {
     ]);
 
     expect(sinDeudor).toEqual({
+      id: "c1",
       valor: 3_000_000,
       fechaLimite: "2026-04-01",
       deudorId: undefined,
     });
     expect(sinDeudor).toHaveProperty("deudorId", undefined);
+    // El id es el Installment.id (no el número): la tabla lo usa para resaltar.
+    expect(sinDeudor).toHaveProperty("id", "c1");
   });
 });

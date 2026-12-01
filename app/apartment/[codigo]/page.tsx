@@ -17,6 +17,7 @@ import {
 } from "@/data/db";
 import {
   getApartmentSummary,
+  getNextPayment,
   getUserApartmentSummary,
 } from "@/lib/calculations";
 import { buildPaymentRows } from "@/lib/installments";
@@ -136,6 +137,9 @@ async function ApartmentContent({
   // 6) Cálculos puros (lib): resumen, filas y usuarios con pagos aquí.
   const resumen = getApartmentSummary(apartment, cuotas, extrasApartamento);
   const filas = buildPaymentRows(cuotas, extrasApartamento);
+  // Próxima cuota a pagar de ESTE apartamento (misma regla que el
+  // dashboard: pendiente con fechaLimite más próxima; no lee el reloj).
+  const proximaCuotaId = getNextPayment(cuotas)?.id;
   const usuarios = users
     .map((usuario) =>
       getUserApartmentSummary(usuario, apartment, cuotas, extrasApartamento)
@@ -156,6 +160,7 @@ async function ApartmentContent({
         filas={filas}
         totalCuotas={cuotas.length}
         users={users}
+        proximaCuotaId={proximaCuotaId}
       />
       <ApartmentUsers summaries={usuarios} />
     </>

@@ -204,6 +204,8 @@ export function getGeneralSummary(
 
 /** Próxima cuota a pagar de un apartamento (la pendiente con fecha de vencimiento más próxima). */
 export type NextPayment = {
+  /** Installment.id de la cuota elegida (para resaltarla en la tabla). */
+  id: string;
   valor: number;
   /** Fecha programada de pago (ISO "YYYY-MM-DD"). */
   fechaLimite: string;
@@ -232,6 +234,7 @@ export function getNextPayment(
   if (!proxima) return undefined;
 
   return {
+    id: proxima.id,
     valor: proxima.valor,
     fechaLimite: proxima.fechaLimite,
     deudorId: proxima.deudorId,

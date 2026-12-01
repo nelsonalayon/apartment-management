@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { StatusBadge } from "@/components/dashboard/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,6 +27,8 @@ type InstallmentsTableProps = {
   /** Cuotas del apartamento en la BD (distingue CA-6.3 de CA-6.4). */
   totalCuotas: number;
   users: User[];
+  /** Installment.id de la próxima cuota a pagar: se resalta (fondo + badge "Próxima"). */
+  proximaCuotaId?: string;
 };
 
 /** Grupo de botones del filtro de estado (patrón del dashboard, aria-pressed). */
@@ -73,13 +76,17 @@ function FilterGroup({
  * - Estados vacíos (defensa, no error): "Sin cuotas registradas"
  *   (CA-6.3), "No hay cuotas con este filtro" debajo de la tabla
  *   (CA-6.4) y "Sin pagos adicionales registrados" (CA-8.2).
- * - En pantallas angostas se ocultan las fechas con hidden sm:table-cell
- *   (sin scroll horizontal, RNF-3).
+ * - Las columnas de fecha se ven SIEMPRE (decisión del usuario):
+ *   en pantallas angostas el scroll es interno del wrapper de shadcn
+ *   (overflow-x-auto), sin overflow en el documento.
+ * - La próxima cuota a pagar (pendiente con fechaLimite más próxima)
+ *   se resalta con fondo sutil + badge "Próxima" (`proximaCuotaId`).
  */
 export function InstallmentsTable({
   filas,
   totalCuotas,
   users,
+  proximaCuotaId,
 }: InstallmentsTableProps) {
   const [estado, setEstado] = useState<EstadoFiltro>("todas");
 
@@ -104,14 +111,10 @@ export function InstallmentsTable({
               <TableRow>
                 <TableHead>Cuota</TableHead>
                 <TableHead>Valor</TableHead>
-                <TableHead className="hidden sm:table-cell">
-                  Fecha programada
-                </TableHead>
+                <TableHead>Fecha programada</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Responsable</TableHead>
-                <TableHead className="hidden sm:table-cell">
-                  Fecha de pago
-                </TableHead>
+                <TableHead>Fecha de pago</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -124,22 +127,35 @@ export function InstallmentsTable({
                     <TableCell className="tabular-nums">
                       {formatCOP(fila.monto)}
                     </TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">
-                      —
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">—</TableCell>
                     <TableCell>—</TableCell>
                     <TableCell>{nombreUsuario(fila.userId) ?? "—"}</TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">
+                    <TableCell className="text-muted-foreground">
                       {formatDate(fila.fecha)}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  <TableRow key={`cuota-${fila.id}`}>
-                    <TableCell className="font-medium">#{fila.numero}</TableCell>
+                  <TableRow
+                    key={`cuota-${fila.id}`}
+                    className={
+                      fila.id === proximaCuotaId ? "bg-muted/60" : undefined
+                    }
+                  >
+                    <TableCell className="font-medium">
+                      #{fila.numero}
+                      {fila.id === proximaCuotaId && (
+                        <Badge
+                          variant="outline"
+                          className="ml-1.5 align-middle text-xs"
+                        >
+                          Próxima
+                        </Badge>
+                      )}
+                    </TableCell>
                     <TableCell className="tabular-nums">
                       {formatCOP(fila.valor)}
                     </TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">
+                    <TableCell className="text-muted-foreground">
                       {formatDate(fila.fechaLimite)}
                     </TableCell>
                     <TableCell>
@@ -159,7 +175,7 @@ export function InstallmentsTable({
                         nombreUsuario(fila.deudorId) ?? "—"
                       )}
                     </TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">
+                    <TableCell className="text-muted-foreground">
                       {fila.fechaPago ? formatDate(fila.fechaPago) : "—"}
                     </TableCell>
                   </TableRow>
