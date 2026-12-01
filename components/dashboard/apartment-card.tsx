@@ -71,10 +71,10 @@ export function ApartmentCard({
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <Info label="Valor total" value={formatCOP(apartment.valorTotal)} />
+          <Info label="Valor total" value={formatCOP(summary.valorTotal)} />
           <Info
             label="Cuota inicial"
-            value={formatCOP(apartment.cuotaInicial)}
+            value={formatCOP(summary.cuotaInicial)}
           />
           <Info
             label="Valor pagado"

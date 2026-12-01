@@ -59,6 +59,8 @@ export type ExtraPayment = {
   monto: number;
   /** Concepto del pago, ej. "separacion torre 1". */
   concepto?: string;
+  /** true si este extra AUMENTA valorTotal y cuotaInicial del apartamento (concepto "reforma escriturable"); los demás (p. ej. "separación") solo cuentan como pagado. */
+  aumentaPrecio?: boolean;
   /** Fecha en que se pagó (ISO "YYYY-MM-DD"). */
   fecha: string;
   /** Usuario que realizó el pago. */

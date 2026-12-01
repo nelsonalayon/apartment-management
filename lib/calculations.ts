@@ -15,6 +15,20 @@ export type ApartmentSummary = {
   totalCuotas: number;
   cuotasPagadas: number;
   cuotasPendientes: number;
+  /**
+   * Valor total MOSTRADO del apartamento: `apartment.valorTotal` + la
+   * suma de los pagos adicionales con `aumentaPrecio: true` (p. ej.
+   * "reforma escriturable"), que aumentan el precio del inmueble.
+   * Los extras sin ese flag (separación) no lo modifican.
+   */
+  valorTotal: number;
+  /**
+   * Cuota inicial MOSTRADA (objetivo efectivo): `apartment.cuotaInicial`
+   * + los extras con `aumentaPrecio: true`. Es el denominador real del
+   * avance y el objetivo de la UI; no es `valorPagado + valorPendiente`
+   * porque el pendiente está topado a 0 (con sobre-pago esa suma falla).
+   */
+  cuotaInicial: number;
   valorPagado: number;
   valorPendiente: number;
   /** Porcentaje de avance (0 a 100, nunca mayor a 100). */
@@ -43,11 +57,29 @@ export type GeneralSummary = {
 };
 
 /**
+ * Suma de los pagos adicionales del apartamento que AUMENTAN el precio
+ * (`aumentaPrecio: true`). Los extras sin ese flag (separación) no
+ * modifican precios; solo cuentan como dinero pagado.
+ */
+function aumentoDePrecio(
+  apartment: Apartment,
+  extras: ExtraPayment[]
+): number {
+  return extras
+    .filter((extra) => extra.apartmentId === apartment.id && extra.aumentaPrecio)
+    .reduce((total, extra) => total + extra.monto, 0);
+}
+
+/**
  * Calcula el resumen de un apartamento a partir de sus cuotas.
- * - valorPagado = suma de las cuotas PAGADAS + los pagos adicionales
- *   del apartamento (las pendientes no cuentan).
- * - valorPendiente = cuotaInicial - valorPagado (nunca negativo).
- * - avance = valorPagado / cuotaInicial * 100 (máximo 100%).
+ * - valorTotal = apartment.valorTotal + los extras con `aumentaPrecio`
+ *   (los extras "con aumento" encarecen el inmueble).
+ * - valorPagado = suma de las cuotas PAGADAS + TODOS los pagos
+ *   adicionales del apartamento (los pendientes no cuentan).
+ * - cuotaInicial efectiva (objetivo) = apartment.cuotaInicial + los
+ *   extras con `aumentaPrecio`; sobre ella se calcula el pendiente.
+ * - valorPendiente = cuotaInicial efectiva - valorPagado (nunca negativo).
+ * - avance = valorPagado / cuotaInicial efectiva * 100 (máximo 100%).
  */
 export function getApartmentSummary(
   apartment: Apartment,
@@ -69,17 +101,20 @@ export function getApartmentSummary(
   const valorPagado =
     valorCuotasPagadas +
     extrasDelApartamento.reduce((total, extra) => total + extra.monto, 0);
-  const valorPendiente = Math.max(0, apartment.cuotaInicial - valorPagado);
+  const aumentos = aumentoDePrecio(apartment, extras);
+  const valorTotal = apartment.valorTotal + aumentos;
+  const cuotaInicial = apartment.cuotaInicial + aumentos;
+  const valorPendiente = Math.max(0, cuotaInicial - valorPagado);
   const avance =
-    apartment.cuotaInicial > 0
-      ? Math.min(100, (valorPagado / apartment.cuotaInicial) * 100)
-      : 0;
+    cuotaInicial > 0 ? Math.min(100, (valorPagado / cuotaInicial) * 100) : 0;
 
   return {
     apartment,
     totalCuotas: cuotas.length,
     cuotasPagadas: pagadas.length,
     cuotasPendientes: cuotas.length - pagadas.length,
+    valorTotal,
+    cuotaInicial,
     valorPagado,
     valorPendiente,
     avance,
@@ -169,6 +204,11 @@ export function getUserApartmentSummary(
 /**
  * Calcula el resumen general de todos los apartamentos, cuotas
  * y pagos adicionales.
+ * - totalCuotaInicial = suma de (cuotaInicial + extras con
+ *   `aumentaPrecio`) de cada apartamento: los aumentos se suman UNA
+ *   sola vez por apartamento.
+ * - totalPagado = cuotas pagadas de todos + TODOS los extras (sin
+ *   duplicarlos: cada extra cuenta una vez).
  */
 export function getGeneralSummary(
   apartments: Apartment[],
@@ -176,7 +216,7 @@ export function getGeneralSummary(
   extras: ExtraPayment[] = []
 ): GeneralSummary {
   const totalCuotaInicial = apartments.reduce(
-    (total, apartment) => total + apartment.cuotaInicial,
+    (total, apartment) => total + apartment.cuotaInicial + aumentoDePrecio(apartment, extras),
     0
   );
 

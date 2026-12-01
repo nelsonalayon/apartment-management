@@ -161,6 +161,15 @@ export async function getInstallments(): Promise<Installment[]> {
   });
 }
 
+/**
+ * Regla de negocio (dic3 2026): solo los extras cuyo concepto es
+ * "reforma escriturable" aumentan valorTotal/cuotaInicial del
+ * apartamento; "separación" y demás solo cuentan como pagado.
+ */
+function esAumentoDePrecio(concepto: string | null | undefined): boolean {
+  return (concepto ?? "").trim().toLowerCase().startsWith("reforma escriturable");
+}
+
 /** Pagos adicionales reales (tabla `pagos_adicionales`). */
 export async function getExtraPayments(): Promise<ExtraPayment[]> {
   const [rows] = await pool.query<ExtraPaymentRow[]>(
@@ -174,6 +183,7 @@ export async function getExtraPayments(): Promise<ExtraPayment[]> {
     apartmentId: row.referenciaApto,
     monto: row.monto,
     concepto: row.concepto ?? undefined,
+    aumentaPrecio: esAumentoDePrecio(row.concepto),
     fecha: row.fecha_pago,
     userId: row.quien_pago != null ? String(row.quien_pago) : undefined,
   }));

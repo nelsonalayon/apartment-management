@@ -26,6 +26,7 @@ describe("getApartmentSummary", () => {
     expect(s.totalCuotas).toBe(12);
     expect(s.cuotasPagadas).toBe(5);
     expect(s.cuotasPendientes).toBe(7);
+    expect(s.valorTotal).toBe(180_000_000); // sin extras con aumento: el de BD
     expect(s.valorPagado).toBe(15_000_000);
     expect(s.valorPendiente).toBe(21_000_000);
     // 15.000.000 / 36.000.000 × 100 = 41,666...
@@ -38,6 +39,7 @@ describe("getApartmentSummary", () => {
     expect(s.totalCuotas).toBe(8);
     expect(s.cuotasPagadas).toBe(3);
     expect(s.cuotasPendientes).toBe(5);
+    expect(s.valorTotal).toBe(140_000_000); // sin extras con aumento: el de BD
     expect(s.valorPagado).toBe(10_500_000);
     expect(s.valorPendiente).toBe(17_500_000);
     // 10.500.000 / 28.000.000 × 100 = 37,5 (exacto)
@@ -239,6 +241,184 @@ describe("pagos adicionales (extras)", () => {
     );
 
     expect(totalUsuarios).toBe(getGeneralSummary(apartments, installments, extras).totalPagado);
+  });
+});
+
+describe("extras que aumentan el precio (aumentaPrecio)", () => {
+  // Regla de negocio: los extras con `aumentaPrecio: true` ("reforma
+  // escriturable") AUMENTAN valorTotal y cuotaInicial (el objetivo) del
+  // apartamento. Todos los extras (con o sin flag) cuentan como pagado;
+  // los que no llevan flag (separación) no cambian ningún precio.
+
+  const torre1: Apartment = {
+    id: "t1",
+    codigo: "t1",
+    nombre: "Torre 1 de prueba",
+    valorTotal: 1_000_000,
+    cuotaInicial: 400_000,
+  };
+  const cuotasPagadas: Installment[] = [
+    { id: "c1", numero: 1, apartmentId: "t1", valor: 100_000, fechaLimite: "2026-01-01", estado: "pagada", userId: "ana", fechaPago: "2026-01-01" },
+  ];
+  const separacion: ExtraPayment = { id: "e-sep", apartmentId: "t1", monto: 50_000, concepto: "separación", fecha: "2026-01-05", userId: "ana" };
+  const reforma: ExtraPayment = { id: "e-ref", apartmentId: "t1", monto: 60_000, concepto: "reforma escriturable", fecha: "2026-01-06", userId: "ana", aumentaPrecio: true };
+
+  it("con aumentaPrecio crecen valorTotal y el objetivo (cuotaInicial)", () => {
+    const s = getApartmentSummary(torre1, cuotasPagadas, [reforma]);
+
+    expect(s.valorTotal).toBe(1_060_000); // 1_000_000 + 60_000
+    expect(s.valorPagado).toBe(160_000); // 100_000 cuota + 60_000 extra (siempre pagado)
+    expect(s.valorPendiente).toBe(300_000); // 460_000 (objetivo) − 160_000
+    // 160_000 / 460_000 × 100 = 34,78...
+    expect(s.avance).toBeCloseTo(34.78, 1);
+  });
+
+  it("sin aumentaPrecio: valorTotal y objetivo SIN cambios (solo cuenta como pagado)", () => {
+    const s = getApartmentSummary(torre1, cuotasPagadas, [separacion]);
+
+    expect(s.valorTotal).toBe(1_000_000); // igual que el de BD
+    expect(s.valorPagado).toBe(150_000); // sí incluye la separación
+    expect(s.valorPendiente).toBe(250_000); // 400_000 (cuotaInicial intacta) − 150_000
+    expect(s.avance).toBe(37.5); // 150_000 / 400_000 × 100
+  });
+
+  it("con aumento el avance es menor que sin él (denominador mayor)", () => {
+    const conAumento = getApartmentSummary(torre1, cuotasPagadas, [reforma]);
+    const sinAumento = getApartmentSummary(torre1, cuotasPagadas, [
+      { ...reforma, aumentaPrecio: false },
+    ]);
+
+    // Mismo dinero pagado (160_000): solo cambia el denominador
+    expect(conAumento.valorPagado).toBe(sinAumento.valorPagado);
+    expect(conAumento.avance).toBeLessThan(sinAumento.avance);
+  });
+
+  it("el tope del 100% sigue respetado con aumentos", () => {
+    const apuro: Apartment = { ...torre1, cuotaInicial: 500_000 };
+    const cuotas: Installment[] = [
+      { id: "c1", numero: 1, apartmentId: "t1", valor: 600_000, fechaLimite: "2026-01-01", estado: "pagada", userId: "ana", fechaPago: "2026-01-01" },
+    ];
+    const extra: ExtraPayment[] = [
+      { id: "e-ref", apartmentId: "t1", monto: 100_000, fecha: "2026-01-06", userId: "ana", aumentaPrecio: true },
+    ];
+
+    const s = getApartmentSummary(apuro, cuotas, extra);
+
+    expect(s.valorPagado).toBe(700_000); // 600_000 + 100_000 (por encima del objetivo)
+    expect(s.avance).toBe(100); // topado
+    expect(s.valorPendiente).toBe(0); // nunca negativo
+  });
+
+  it("los extras de OTRO apartamento no cambian precios ni pendiente", () => {
+    const extraAjeno: ExtraPayment[] = [
+      { id: "e-202", apartmentId: "202", monto: 1_000_000, concepto: "reforma escriturable", fecha: "2026-01-06", userId: "carlos", aumentaPrecio: true },
+    ];
+
+    const en101 = getApartmentSummary(apto101!, installments, extraAjeno);
+    const en202 = getApartmentSummary(apto202!, installments, extraAjeno);
+
+    // El 101 no se entera del aumento del 202
+    expect(en101.valorTotal).toBe(180_000_000);
+    expect(en101.valorPagado).toBe(15_000_000);
+    expect(en101.valorPendiente).toBe(21_000_000);
+    // ...pero el 202 sí lo sufre (objetivo 28M + 1M)
+    expect(en202.valorTotal).toBe(141_000_000);
+    expect(en202.valorPagado).toBe(11_500_000); // 10_500_000 + 1_000_000 extra
+    expect(en202.valorPendiente).toBe(17_500_000); // 29_000_000 − 11_500_000
+  });
+
+  it("getGeneralSummary suma los aumentos UNA sola vez por apartamento", () => {
+    const extrasAumento: ExtraPayment[] = [
+      { id: "a1", apartmentId: "101", monto: 1_000_000, fecha: "2026-01-01", userId: "ana", aumentaPrecio: true },
+      { id: "a2", apartmentId: "101", monto: 300_000, fecha: "2026-01-02", userId: "ana", aumentaPrecio: true },
+      { id: "s1", apartmentId: "202", monto: 500_000, concepto: "separación", fecha: "2026-01-03", userId: "carlos" },
+    ];
+
+    const g = getGeneralSummary(apartments, installments, extrasAumento);
+
+    // Objetivos: 101 → 36_000_000 + 1_300_000; 202 → 28_000_000 (su extra no tiene flag)
+    expect(g.totalCuotaInicial).toBe(65_300_000);
+    // Pagado sin duplicar extras: 25_500_000 cuotas + 1_800_000 extras
+    expect(g.totalPagado).toBe(27_300_000);
+    expect(g.totalPendiente).toBe(38_000_000); // 65_300_000 − 27_300_000
+    // 27_300_000 / 65_300_000 × 100 = 41,79...
+    expect(g.avance).toBeCloseTo(41.79, 1);
+    // Coincide con la suma de los resúmenes por apartamento (sin dobles)
+    const porApto = apartments.reduce((total, apartment) => {
+      const s = getApartmentSummary(apartment, installments, extrasAumento);
+      return total + s.valorPagado + s.valorPendiente;
+    }, 0);
+    expect(g.totalCuotaInicial).toBe(porApto);
+    expect(g.totalPagado).toBe(
+      apartments.reduce(
+        (total, apartment) =>
+          total + getApartmentSummary(apartment, installments, extrasAumento).valorPagado,
+        0
+      )
+    );
+  });
+
+  it("regresión: números reales de Torre 1 (8 extras en BD)", () => {
+    const torre1Real: Apartment = {
+      id: "t1",
+      codigo: "101",
+      nombre: "Torre 1",
+      valorTotal: 349_070_000,
+      cuotaInicial: 101_880_000,
+    };
+    // 24 cuotas pagadas = 77_713_560 (3_238_065 × 24)
+    const cuotas: Installment[] = Array.from({ length: 24 }, (_, i) => ({
+      id: `c${i + 1}`,
+      numero: i + 1,
+      apartmentId: "t1",
+      valor: 3_238_065,
+      fechaLimite: "2026-01-01",
+      estado: "pagada" as const,
+      userId: "ana",
+      fechaPago: "2026-01-01",
+    }));
+    const extrasReales: ExtraPayment[] = [
+      { id: "sep", apartmentId: "t1", monto: 1_500_000, concepto: "separación torre 1", fecha: "2026-01-05", userId: "ana" },
+      // 7 × 1_352_857 = 9_469_999 (reforma escriturable, aumentaPrecio)
+      ...Array.from({ length: 7 }, (_, i) => ({
+        id: `ref${i + 1}`,
+        apartmentId: "t1",
+        monto: 1_352_857,
+        concepto: "reforma escriturable",
+        fecha: "2026-01-06",
+        userId: "ana",
+        aumentaPrecio: true,
+      })),
+    ];
+
+    const s = getApartmentSummary(torre1Real, cuotas, extrasReales);
+
+    expect(s.valorTotal).toBe(358_539_999); // 349_070_000 + 9_469_999
+    expect(s.cuotaInicial).toBe(111_349_999); // 101_880_000 + 9_469_999
+    expect(s.valorPagado).toBe(88_683_559); // 77_713_560 cuotas + 10_969_999 extras
+    // Objetivo nuevo = 101_880_000 + 9_469_999 = 111_349_999
+    expect(s.valorPendiente).toBe(22_666_440);
+    // 88_683_559 / 111_349_999 × 100 = 79,64...
+    expect(s.avance).toBeCloseTo(79.6, 0);
+  });
+
+  it("expone la cuotaInicial efectiva aunque el pendiente esté topado a 0", () => {
+    // Con sobre-pago, valorPagado + valorPendiente NO da el objetivo
+    // (700_000 + 0 = 700_000 ≠ 600_000): por eso el summary expone
+    // `cuotaInicial` directamente.
+    const apuro: Apartment = { ...torre1, cuotaInicial: 500_000 };
+    const cuotas: Installment[] = [
+      { id: "c1", numero: 1, apartmentId: "t1", valor: 600_000, fechaLimite: "2026-01-01", estado: "pagada", userId: "ana", fechaPago: "2026-01-01" },
+    ];
+    const extras: ExtraPayment[] = [
+      { id: "e-ref", apartmentId: "t1", monto: 100_000, fecha: "2026-01-06", userId: "ana", aumentaPrecio: true },
+    ];
+
+    const s = getApartmentSummary(apuro, cuotas, extras);
+
+    expect(s.cuotaInicial).toBe(600_000); // 500_000 + 100_000 (objetivo real)
+    expect(s.valorPagado + s.valorPendiente).toBe(700_000); // ≠ objetivo
+    expect(s.avance).toBe(100); // topado
   });
 });
 

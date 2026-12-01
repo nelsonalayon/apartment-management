@@ -6,7 +6,7 @@
  * (verificado con `node scripts/db-diagnostic.mjs`).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Apartment } from "@/lib/types";
+import type { Apartment, ExtraPayment } from "@/lib/types";
 
 const { queryMock } = vi.hoisted(() => ({
   queryMock: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("mysql2/promise", () => ({
   },
 }));
 
-import { getApartments, getInstallments } from "@/data/db";
+import { getApartments, getExtraPayments, getInstallments } from "@/data/db";
 
 /** Apartamento con los campos de consignación que se esperan (T02). */
 type ApartamentoConVinculos = Apartment & {
@@ -132,5 +132,73 @@ describe("getInstallments — deudorId", () => {
     const cuota = (await getInstallments())[0];
     expect(cuota.deudorId).toBe("1");
     expect(cuota.userId).toBe("1");
+  });
+});
+
+describe("getExtraPayments — aumentaPrecio", () => {
+  beforeEach(() => {
+    queryMock.mockReset();
+  });
+
+  it("el SELECT incluye concepto", async () => {
+    queryMock.mockResolvedValue([[]]);
+    await getExtraPayments();
+
+    const sql = String(queryMock.mock.calls[0][0]);
+    expect(sql).toContain("concepto");
+  });
+
+  it('concepto "reforma escriturable 3" → aumentaPrecio true', async () => {
+    queryMock.mockResolvedValue([
+      [
+        {
+          id_pago_extra: 1,
+          referenciaApto: "Torre 1",
+          monto: 1_352_857,
+          concepto: "reforma escriturable 3",
+          fecha_pago: "2026-01-15",
+          quien_pago: 1,
+        },
+      ],
+    ]);
+
+    const extra = (await getExtraPayments())[0] as ExtraPayment;
+    expect(extra.aumentaPrecio).toBe(true);
+  });
+
+  it('concepto "separacion torre 1" (sin tilde) → aumentaPrecio false', async () => {
+    queryMock.mockResolvedValue([
+      [
+        {
+          id_pago_extra: 2,
+          referenciaApto: "Torre 1",
+          monto: 500_000,
+          concepto: "separacion torre 1",
+          fecha_pago: "2026-02-01",
+          quien_pago: 2,
+        },
+      ],
+    ]);
+
+    const extra = (await getExtraPayments())[0] as ExtraPayment;
+    expect(extra.aumentaPrecio).toBe(false);
+  });
+
+  it("concepto null → aumentaPrecio false (no rompe)", async () => {
+    queryMock.mockResolvedValue([
+      [
+        {
+          id_pago_extra: 3,
+          referenciaApto: "Torre 2",
+          monto: 100_000,
+          concepto: null,
+          fecha_pago: "2026-03-01",
+          quien_pago: null,
+        },
+      ],
+    ]);
+
+    const extra = (await getExtraPayments())[0] as ExtraPayment;
+    expect(extra.aumentaPrecio).toBe(false);
   });
 });
