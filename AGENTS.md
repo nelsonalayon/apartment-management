@@ -12,9 +12,13 @@
 Proyecto: MVP para controlar el pago de la cuota inicial de dos apartamentos (101 y 202) con 4 usuarios que inician sesión con PIN. Datos reales desde MySQL local (Workbench); sin API REST: el login usa Server Actions + cookie firmada.
 
 ```
-app/                    → App Router; page.tsx es el dashboard (Server Component)
-app/login/              → página de login (Server Component + Suspense)
+app/                    → App Router
+app/(dashboard)/        → route group con layout.tsx (Header + <main> compartidos; URLs iguales)
+app/(dashboard)/page.tsx       → dashboard (Server Component)
+app/(dashboard)/apartment/[codigo]/ → página del apartamento + not-found
+app/login/              → página de login (Server Component + Suspense; FUERA del group: sin Header)
 app/actions/auth.ts     → Server Actions de login/logout
+components/dashboard/header.tsx → barra con la marca "Proyecto Elemental" (montada en el layout)
 components/dashboard/   → componentes propios del dashboard
 components/login/       → formulario de login (cliente)
 components/ui/          → componentes shadcn/ui (no editar salvo necesidad)

@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { ApartmentCard } from "@/components/dashboard/apartment-card";
-import { Header } from "@/components/dashboard/header";
 import { ProjectLinks } from "@/components/dashboard/project-links";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { SummaryHero } from "@/components/dashboard/summary-hero";
@@ -27,12 +26,8 @@ import {
  */
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
-      <Header />
-        <div className="flex flex-col gap-1.5">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Proyecto Elemental
-        </h1>
+    <>
+      <div className="flex flex-col gap-1.5">
         <p className="text-muted-foreground">
           Estado de los pagos de los apartamentos 
         </p>
@@ -42,7 +37,7 @@ export default function Home() {
       <Suspense fallback={<DashboardLoading />}>
         <DashboardContent />
       </Suspense>
-    </main>
+    </>
   );
 }
 

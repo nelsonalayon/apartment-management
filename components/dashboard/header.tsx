@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "./theme-toggle";
 import { SessionInfo } from "./session-info";
 
@@ -8,8 +7,10 @@ export function Header() {
   return (
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">       
-          
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-base font-semibold tracking-tight">
+            Proyecto Elemental
+          </span>
         </div>
         <div className="flex items-center gap-2">
           {/* Lee cookies() → debe ir detrás de <Suspense> (Cache Components). */}
@@ -26,14 +27,6 @@ export function Header() {
           <ThemeToggle />
         </div>
       </div>
-      {/* <div className="flex flex-col gap-1.5">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Proyecto Elemental
-        </h1>
-        <p className="text-muted-foreground">
-          Estado de los pagos de los apartamentos 
-        </p>
-      </div> */}
     </header>
   );
 }

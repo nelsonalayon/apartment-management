@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Control de Cuota Inicial — Elemental App IA",
-  description: "Dashboard MVP: apartamentos, usuarios y cuotas con Next.js y shadcn/ui",
+  description: "Dashboard : apartamentos, usuarios y cuotas con Next.js y shadcn/ui",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

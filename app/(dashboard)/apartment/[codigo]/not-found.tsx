@@ -5,10 +5,11 @@ import Link from "next/link";
  * no coincide exacto con ninguno existente y la BD respondió.
  * Enlace "← Volver" al dashboard (CA-12.1); server component dentro del
  * root layout → respeta el tema claro/oscuro con tokens (regla 9).
+ * <div> y no <main>: el layout (dashboard) ya aporta el <main> envolvente.
  */
 export default function ApartmentNotFound() {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
         Apartamento no encontrado
       </h1>
@@ -21,6 +22,6 @@ export default function ApartmentNotFound() {
       >
         ← Volver
       </Link>
-    </main>
+    </div>
   );
 }

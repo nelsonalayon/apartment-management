@@ -7,7 +7,6 @@ import { DataError } from "@/components/apartment/data-error";
 import {  CardHeader } from "@/components/ui/card";
 import { InstallmentsTable } from "@/components/apartment/installments-table";
 import { PaymentLink } from "@/components/apartment/payment-link";
-import { Header } from "@/components/dashboard/header";
 import { Button } from "@/components/ui/button";
 import {
   getApartments,
@@ -31,7 +30,7 @@ import type {
 
 /**
  * Página del apartamento (spec 001, Server Component).
- * Shell al instante (Header + "← Volver"); params, sesión, BD y
+ * Shell al instante ("← Volver"; Header lo aporta el layout del grupo); params, sesión, BD y
  * cálculos dentro de <Suspense> con skeleton (mismo patrón que el
  * dashboard). Sin generateStaticParams: params y BD son de runtime.
  * NOTA (Cache Components, Next 16): no se puede forzar dynamic = "force-dynamic".
@@ -40,22 +39,19 @@ export default function ApartmentPage({
   params,
 }: PageProps<"/apartment/[codigo]">) {  
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
-      <Header />
-      
-        <Link
-          href="/"         
-        >
-          <Button size="lg">
-            <span>←  Volver al dashboard principal</span>
-          </Button>
-        </Link>      
-      
+    <>
+      <Link
+        href="/"
+      >
+        <Button size="lg">
+          <span>←  Volver al dashboard principal</span>
+        </Button>
+      </Link>
 
       <Suspense fallback={<ApartmentLoading />}>
         <ApartmentContent params={params} />
       </Suspense>
-    </main>
+    </>
   );
 }
 
