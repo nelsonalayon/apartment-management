@@ -1,18 +1,51 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { ThemeToggle } from "./theme-toggle";
 import { SessionInfo } from "./session-info";
+import { ProjectLinks } from "./project-links";
+import { LocationLabel } from "./location-label";
+import type { Apartment } from "@/lib/types";
 
-/** Encabezado principal del dashboard. */
-export function Header() {
+/**
+ * Barra superior del dashboard.
+ * Usa el MISMO contenedor que <main> (mx-auto max-w-6xl px-4 sm:px-6)
+ * para que la marca quede alineada con el contenido de abajo.
+ * sticky + backdrop-blur: permanece visible al scrollear tablas largas.
+ * La marca es link al inicio; el breadcrumb (LocationLabel) indica si se
+ * está en el dashboard o dentro de un apartamento.
+ */
+export function Header({
+  apartmentsPromise,
+}: {
+  apartmentsPromise: Promise<Apartment[]>;
+}) {
   return (
-    <header className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-base font-semibold tracking-tight">
-            Proyecto Elemental
-          </span>
-        </div>
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+        {/* Izquierda: marca (link al inicio) */}
         <div className="flex items-center gap-2">
+          <span
+            aria-hidden
+            className="size-2 rounded-full bg-primary"
+          />
+          <Link
+            href="/"
+            className="text-base font-semibold tracking-tight hover:text-foreground"
+          >
+            Proyecto Elemental
+          </Link>
+        </div>
+
+        {/* Centro: dónde estás (Dashboard / Dashboard › Torre 1).
+            <Suspense> es obligatorio: usePathname() es URL data que solo
+            existe en runtime (prerender de Next 16). */}
+        <Suspense fallback={null}>
+          <LocationLabel apartmentsPromise={apartmentsPromise} />
+        </Suspense>
+
+        {/* Centro/derecha: links de docs + sesión + tema */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <ProjectLinks />
           {/* Lee cookies() → debe ir detrás de <Suspense> (Cache Components). */}
           <Suspense
             fallback={

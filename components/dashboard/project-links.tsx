@@ -13,9 +13,9 @@ const PROJECT_LINKS = [
 ] as const;
 
 /**
- * Fila con los 2 links externos del proyecto, bajo el título del dashboard,
- * renderizados como botones (variant outline). Se abren en pestaña nueva
- * (Server Component).
+ * Fila con los 2 links externos del proyecto, renderizada DENTRO de la
+ * barra superior (Header), como botones (variant default, size sm).
+ * Se abren en pestaña nueva (Server Component).
  */
 export function ProjectLinks() {
   return (
