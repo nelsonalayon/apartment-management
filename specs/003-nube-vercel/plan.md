@@ -1,0 +1,190 @@
+# Plan 003 — Alojar el sitio y la base de datos en la nube
+
+**Spec:** `specs/003-nube-vercel/spec.md` (aprobada por el usuario; 2 rondas de QA APTO; 12/12 dudas resueltas)
+**Constitución:** `docs/constitution.md` (6 principios)
+**Alcance:** plan de implementación **sin código**; cada tarea indica qué RF/CA cubre.
+**Fuentes técnicas:** spec 003, `data/db.ts`, `lib/session.ts`, `scripts/db-diagnostic.mjs`, `scripts/set-pins.mts`, `README.md`, `MEMORY.md`.
+
+---
+
+## 1. Resumen de comprensión del problema
+
+La app corre hoy en el PC (Ruta A: `pnpm start` + Tailscale Funnel) con MySQL local (`sistema_propiedad`). El objetivo es que **Vercel sirva la web** y una **BD MySQL gratuita en la nube** sea la de producción, dejando el PC sin ser imprescindible. `data/db.ts` sigue siendo la única capa de datos (regla 1 AGENTS); solo cambian variables de entorno y, si el host lo exige, ajustes dentro de esa capa (TLS, `connectionLimit`).
+
+**Metodología (AGENTS.md):** 3 etapas de tamaño comprensible, ejecutadas **una a con aprobación obligatoria del usuario antes de cada etapa**. Cada etapa = entrega verificable de extremo a extremo, commit revisible con mínimo de archivos, repo siempre en verde (test + build + lint), e independencia (se puede cerrar y esperar).
+
+## 2. Decisiones de la spec que gobiernan el plan
+
+| # | Decisión (spec) | Efecto en el plan |
+|---|---|---|
+| 3 | Host lo elige el implementador al implementar (CA-17.2) | T1: evaluar en vivo y elegir; límites = "verificar al implementar" |
+| 7 | Ventana de corte; último volcado **cargado también en la nube** (CA-18.5) | T4 (prueba en seco) → T5 (corte real) |
+| 6 | Deploy automático: push a `master` = deploy; test/lint/build locales antes de cada push (CA-20.1) | Pushes solo en T7 (si aplica); siempre con verificación previa |
+| 12 | Compatibilidad = `mysql2` + SQL sin cambios, verificado con tests + E2E (CA-17.1/17.5) | T3 (consultas sin tocar SQL) + E2E completo en T6 |
+| 4/10 | Workbench contra la nube; rate limit por instancia aceptado | T9 (confirmación) ; la limitación se documenta en T10 |
+| 5 | Ruta A retirada; Vercel única URL pública (CA-22.1) | T10 (cierre documental y operativo) |
+| 9 | Contingencia de host = restaurar en otro host cambiando solo env var | Documentado en T10 (no se ejecuta ahora) |
+
+**RF de la spec:** RF-17 (elección host), RF-18 (migración), RF-19 (config conexión), RF-20 (Vercel), RF-21 (dev/prod/Workbench/respaldo), RF-22 (retiro Ruta A), RF-23 (verificación).
+
+## 3. Matriz RF/CA → etapas y tareas
+
+| RF/CA | Etapa → tareas |
+|---|---|
+| RF-17 (CA-17.1–17.4) | Etapa 1 → T1 |
+| RF-17 (CA-17.5 compatibilidad) | Etapa 1 → T3 (SQL sin cambios) + Etapa 2 → T6 (E2E completo) |
+| RF-20 (CA-20.1, 20.2, 20.5) | Etapa 1 → T2 (build sin BD en Vercel) |
+| RF-20 (CA-20.3, 20.4) | Etapa 1 → T2 + Etapa 2 → T6 (HTTPS/cookie) |
+| RF-19 (CA-19.1–19.3) | Etapa 1 → T2/T3 |
+| RF-19 (CA-19.4 pool) | Etapa 2 → T6 (verificación) / T7 (ajuste si aplica) |
+| RF-18 (CA-18.1–18.4) | Etapa 2 → T4 |
+| RF-18 (CA-18.5, 18.6 ventana) | Etapa 2 → T5 |
+| RF-23 (CA-23.2, 23.3, 23.4) | Etapa 2 → T6 (+ T7 re-verificación si hubo ajuste) |
+| RF-21 (CA-21.5 respaldo) | Etapa 3 → T8 |
+| RF-21 (CA-21.7 Workbench) | Etapa 3 → T9 |
+| RF-22 (CA-22.1, 22.2) | Etapa 3 → T10 |
+| RF-23 (CA-23.1 verde final) | Cierre de cada etapa + T10 |
+
+---
+
+## Etapa 1 — Preparación (sin riesgo para datos)
+
+> **APROBACIÓN DEL USUARIO OBLIGATORIA antes de iniciar esta etapa.**
+
+**Objetivo:** host MySQL en la nube elegido y con BD vacía creada; proyecto en Vercel desplegado desde el repo existente; compatibilidad del SQL demostrada contra la nube. **No se tocan los datos reales ni la operación actual** (la Ruta A y la BD local siguen funcionando igual).
+**Por qué este orden:** es todo lo que se puede hacer sin ventana ni riesgo; desbloquea la etapa 2 (sin host no hay dónde migrar; sin Vercel no hay dónde desplegar) y resuelve antes la incertidumbre mayor (¿el host elegido soporta nuestro SQL?).
+
+- **T1 — Elegir host MySQL gratuito y crear la BD vacía** `RF-17 (CA-17.1–17.4)` · **calificación 3/10**
+  - **Qué toca:** evaluar en vivo a los candidatos (TiDB Cloud, Aiven, db4free, Filess, Alwaysdata; revisar PlanetScale, Railway, Clever Cloud) con los criterios de CA-17.1 (compatibilidad, gratis, sin tarjeta, storage/conexiones/TLS/sleep aceptables); elegir uno; crear la BD vacía y su usuario. **Límites reales = "verificar al implementar"** (no se afirman sin comprobarlos). Si la cuenta requiere datos del usuario, se pide en este momento.
+  - **Archivos previsibles:** `specs/003-nube-vercel/plan.md` (§8 Registro: host elegido + límites verificados) y `MEMORY.md` al cierre de etapa. **Ningún archivo de código.**
+  - **Verificación / criterio de salida:** conexión remota a la BD vacía funciona (p. ej. `node scripts/db-diagnostic.mjs` con `.env.local` **temporal** apuntando a la nube y **revertido inmediatamente** — CA-21.4); límites anotados en §8; `git status` limpio.
+- **T2 — Proyecto en Vercel con env vars y primer deploy** `RF-20 (CA-20.1, 20.2, 20.5), RF-19 (CA-19.2)` · **calificación 3/10**
+  - **Qué toca:** con la cuenta Vercel **del usuario** (aviso si no está vinculada a GitHub), importar `github.com/nelsonalayon/apartment-management.git`, crear el proyecto (build estándar `pnpm build`, sin comandos personalizados) y definir en el dashboard: `SESSION_SECRET` (valor de `.env.local` o uno nuevo — nunca en git; decisión al implementar) y las variables de BD de T1 (`DATABASE_HOST/PORT/USER/PASSWORD/NAME`). Versión de Node compatible con Next 16 (verificar la mínima al implementar).
+  - **Archivos previsibles:** ninguno en el repo (`.vercel/` ya gitignored si se usa CLI); vars solo en el dashboard de Vercel.
+  - **Verificación / criterio de salida:** push ya existente en `master` despliega; la URL `*.vercel.app` responde 200 en `/login`; el build de Vercel **no consulta BD** (CA-20.2) y el dashboard muestra los estados vacíos/RF-11 sin datos inventados; `pnpm test` local verde (sin tocar nada).
+- **T3 — Compatibilidad inicial: SQL sin cambios contra la nube** `RF-17 (CA-17.5), RF-19 (CA-19.1, 19.4 parcial)` · **calificación 4/10**
+  - **Qué toca:** cargar **solo el esquema** (volcado sin datos) en la BD de la nube y ejecutar las consultas de `data/db.ts` contra ella **sin ningún cambio en el SQL** (patrón `.env.local` temporal + revertir inmediato, CA-21.4). Si el host exige TLS: habilitarlo en `data/db.ts` (`createPool` únicamente, sin tocar consultas — CA-17.4, regla 1) como único posible cambio de código de la etapa. Si el límite de conexiones de T1 es menor que `connectionLimit: 5`, anotarlo para T7.
+  - **Archivos previsibles:** `data/db.ts` **solo si** el host exige TLS (una línea de configuración); `.env.local` temporal (revertido).
+  - **Verificación / criterio de salida:** todas las consultas responden con el SQL intacto; `pnpm test` + `pnpm lint` + `pnpm build` verdes (si hubo cambio de TLS, también `git diff data/db.ts` limitado a `createPool`); `.env.local` revertido verificado; `git status` sin volcados ni secrets.
+  - **Nota:** el E2E completo de CA-17.5 (login con datos reales) se cumple en **T6** — en esta etapa `persona` está vacía y nadie puede loguearse (esperado).
+
+**Cierre de Etapa 1:** host elegido con límites anotados (§8), Vercel en línea con build sin BD, SQL verificado sin cambios; `pnpm test`/`lint`/`build` verdes; Ruta A y BD local **intactas**; MEMORY actualizado. → Revisión y aprobación del usuario.
+
+---
+
+## Etapa 2 — Corte y despliegue (la ventana peligrosa)
+
+> **APROBACIÓN DEL USUARIO OBLIGATORIA antes de iniciar esta etapa.**
+> Etapa calificada en conjunto ≈ 6/10 (datos reales) → **por eso está descompuesta en 4 tareas pequeñas**, cada una < 10 y verificable por separado. Se anuncia al usuario el inicio de la **ventana de corte** (no editar hasta T5).
+
+**Objetivo:** los datos reales viven en la nube y Vercel los sirve con E2E completo en verde. **Por qué este orden:** primero la prueba en seco (incertidumbre del proceso sin tocar producción), después el corte real (cuando el proceso ya se demostró), después el E2E (evidencia), y solo al final el ajuste de pool si la evidencia lo exige (riesgo antes que pulido).
+
+- **T4 — Volcado y prueba en seco de la carga** `RF-18 (CA-18.1–18.4)` · **calificación 3/10**
+  - **Qué toca:** verificar tablas reales con `node scripts/db-diagnostic.mjs`; generar el volcado completo (esquema + datos) de `sistema_propiedad` en `/backups/` (gitignored); **cargarlo en una BD de prueba** del host de la nube (distinta de la de producción) y verificar integridad allí: mismos conteos por tabla, `pin_hash` idénticos, `link_consignacion`/`numeroInmueble` iguales, cuotas/pagos/extras iguales (CA-18.2).
+  - **Archivos previsibles:** `/backups/*.sql` (fuera de git); `MEMORY.md` al cierre de etapa. **Sin código.**
+  - **Verificación / criterio de salida:** carga completa y verificación CA-18.2 en verde sobre la BD de prueba; `git status` sin volcados (CA-18.3); credenciales nunca en logs ni docs (CA-18.4).
+- **T5 — Ventana de corte: carga real en producción** `RF-18 (CA-18.5, 18.6)` · **calificación 5/10** *(la más alta del plan: datos reales)*
+  - **Qué toca:** con el usuario avisado de **no editar**: (1) volcado de corte; (2) cargarlo en la BD de producción de la nube (limpia); (3) verificar integridad CA-18.2; (4) **último volcado de lo cambiado en local → cargarlo también en la nube** (vacío/no-op si nadie editó); (5) informar al usuario para que cambie Workbench a la nube. Si la carga falla a mitad → **dejar la BD destino limpia y reintentar desde cero** (CA-18.6); nunca datos parciales.
+  - **Archivos previsibles:** `/backups/*.sql` (gitignored); registro en `MEMORY.md`. **Sin código.**
+  - **Verificación / criterio de salida:** CA-18.2 en verde sobre producción; conteos idénticos a la BD local; ventana cumplida en minutos; `git status` limpio. **Criterio de parada:** si algo falla, se aborta y la BD local sigue siendo la operativa (la Ruta A no se revive, pero tampoco se rompe nada).
+- **T6 — E2E completo contra Vercel + medición obligatoria del despertar** `RF-23 (CA-23.2–23.4), RF-20 (CA-20.3, 20.6), RF-17 (CA-17.5 cierre)` · **calificación 4/10**
+  - **Qué toca:** E2E contra la URL `*.vercel.app` (scripts temporales en `%TEMP%\opencode\` como en specs 001/002): login con PIN, dashboard, `/apartment/101`, `/apartment/202` con href = `link_consignacion`, logout, sin sesión → login; cookie `Secure` persiste tras recargar (HTTPS); móvil 360 sin scroll horizontal; **medición obligatoria:** tiempo del primer acceso tras un periodo de inactividad, anotado (caso límite 10); uso continuado varios minutos **sin errores de pool** (verificación CA-19.4).
+  - **Archivos previsibles:** scripts E2E **fuera del repo**; anotación de la medición en `MEMORY.md` (§Registro). **Sin cambios de código** salvo lo que T7 determine.
+  - **Verificación / criterio de salida:** checklist CA-23.2/23.3 completo en verde; tiempo del despertar anotado; sin `PoolAcquireTimeout`/"Too many connections"; login HTTPS estable.
+- **T7 — Ajustar `connectionLimit` si el E2E lo exige** `RF-19 (CA-19.4)` · **calificación 2/10** *(condicional)*
+  - **Qué toca:** **solo si** T6 (o el límite anotado en T1) muestra que `connectionLimit: 5` supera el límite del host: ajustarlo en `data/db.ts` (única capa, regla 1). **Si no hace falta, no se toca código** y se documenta "no hubo que ajustar".
+  - **Archivos posibles:** `data/db.ts` (un valor); push a `master` **solo** tras `pnpm test` + `pnpm lint` + `pnpm build` verdes (CA-20.1).
+  - **Riesgo operativo (caso límite 9):** antes de `pnpm build` local, **matar el puerto 3000**; si la Ruta A aún está viva, **re-levar `pnpm start` después** (método WMI de MEMORY) y verificar 200 local + público, o el sitio local queda caído.
+  - **Verificación / criterio de salida:** si hubo cambio: `git diff` limitado a `connectionLimit`, trío en verde, re-E2E breve sin errores de pool; si no: una línea de registro. Re-ejecución de la medición del despertar solo si cambió algo relevante.
+
+**Cierre de Etapa 2:** datos reales en la nube (CA-18.2), E2E completo verde con despertar medido (CA-23.2/23.3), pool estable (CA-19.4), `pnpm test`/`lint`/`build` verdes. → Revisión y aprobación del usuario (el usuario también confirma el cambio de Workbench aquí o en T9).
+
+---
+
+## Etapa 3 — Cierre
+
+> **APROBACIÓN DEL USUARIO OBLIGATORIA antes de iniciar esta etapa.**
+
+**Objetivo:** respaldo manual probado, Workbench confirmado contra la nube, Ruta A retirada y documentación al día. **Por qué al final:** solo tiene sentido cuando la nube ya es la operación real (Etapa 2 cerrada); es pulido y documentación sin riesgo para datos.
+
+- **T8 — Script de respaldo manual `scripts/backup.mts`** `RF-21 (CA-21.5)` · **calificación 3/10**
+  - **Qué toca:** script en el repo que vuelca la **BD de la nube** a `/backups/` (gitignored) **a petición del usuario**, sin automatizar (sin cron). Mecanismo: `mysqldump` (cliente ya instalado) o el método del host — **verificar al implementar**; sin dependencias npm nuevas sin justificar (RNF-14; `mysql2` ya está).
+  - **Archivos:** `scripts/backup.mts` (nuevo, nombre en inglés), quizá `README.md` (una sección breve de uso).
+  - **Verificación / criterio de salida:** ejecutado una vez a mano; el volcado aparece en `/backups/` y **no** en `git status` (CA-21.5); `pnpm test`/`lint`/`build` verdes.
+- **T9 — Confirmar Workbench contra la BD de la nube** `RF-21 (CA-21.7, 21.3)` · **calificación 2/10**
+  - **Qué toca:** ayudar al usuario a apuntar Workbench a la nube (o, si prefiere, correr un script que conecte y liste las filas clave) y recoger su **confirmación** de que ve los datos de producción.
+  - **Archivos:** ninguno de código; registro de la confirmación en `MEMORY.md` (con T10).
+  - **Verificación / criterio de salida:** confirmación explícita del usuario (o listado de filas clave = datos de producción) registrada.
+- **T10 — Retiro de la Ruta A, documentación y verificación final** `RF-22 (CA-22.1, 22.2), RF-23 (CA-23.1), RNF-12, RNF-15` · **calificación 3/10**
+  - **Qué toca:** (a) parar funnel (`tailscale funnel stop`) y retirar sus comandos del README; (b) **verificar si existe** la tarea programada `ElementalApp-Publica` (MEMORY dice que se desinstaló en A4; el README aún la cita) y retirar/actualizar la referencia; (c) README: nueva URL de Vercel como operación vigente, Ruta A como **plan B/respaldo**, nota de respaldo (`scripts/backup.mts`) y de los scripts apuntando a `.env.local` (CA-21.4); (d) MEMORY: estado final, elección del host + límites (§8), medición del despertar, limitación del rate limit por instancia (CA-20.6) y contingencia de host (CA-21.6) documentadas; (e) **verificación final** trío en verde.
+  - **Riesgo operativo (caso límite 9):** como la Ruta A se retira aquí, tras el `pnpm build` final **no hace falta re-levar producción**; si se quiere conservar `pnpm start` local, matar el puerto 3000 antes y re-levar con WMI después, verificando 200 en `localhost:3000` (CA-22.2).
+  - **Archivos:** `README.md`, `MEMORY.md` (nombres en inglés, español visible — constitución 6). **Sin código de app.**
+  - **Verificación / criterio de salida:** Vercel es la única URL pública; no queda nada de la Ruta A como operación vigente (funnel parado, referencias actualizadas); `pnpm test` (100+) + `pnpm build` + `pnpm lint` verdes (CA-23.1); `git status` sin secrets.
+
+**Cierre de Etapa 3:** CA-21.5/21.7/22.1/23.1 en verde → cierre total de la spec 003 y actualización final de MEMORY.
+
+---
+
+## 4. Estrategia de tests y verificación
+
+- **Unitarios (Vitest):** no cambian en ninguna tarea (mockean `mysql2` — CA-21.2); `pnpm test` en verde al cerrar **cada** etapa.
+- **Build/lint:** `pnpm build` + `pnpm lint` en verde al cerrar cada etapa; en T7 y T10 con el protocolo del caso límite 9 (matar puerto 3000 → build → re-levar si procede).
+- **E2E (patrón de specs 001/002):** scripts temporales fuera del repo (`%TEMP%\opencode\`), HTTP con cookies + CDP móvil 360. Etapa 1: solo smoke `/login` en Vercel; **Etapa 2 (T6): checklist completo CA-23.2/23.3 + medición del despertar**; T7: re-E2E breve si hubo cambio.
+- **Sin tocar la operación:** los volcados siempre en `/backups/` (gitignored); `.env.local` solo con el patrón temporal + revertir (CA-21.4).
+
+## 5. Decisiones técnicas y alternativas descartadas
+
+| # | Decisión | Alternativa descartada | Por qué |
+|---|---|---|---|
+| 1 | 3 etapas con aprobación previa y tareas 2–5/10 | una tarea gigante de "migrar todo" | petición explícita del usuario (tamaño comprensible); metodología AGENTS |
+| 2 | T4 prueba en seco en BD de prueba antes del corte | cargar directo en producción | incertidumbre del proceso primero (AGENTS orden 4); CA-18.6 más barata de ejercitar |
+| 3 | Esquema vacío en T3 para probar SQL | esperar al corte para probar compatibilidad | el riesgo mayor (¿funciona el SQL?) se resuelve con días de margen |
+| 4 | TLS/`connectionLimit` solo dentro de `data/db.ts` | refactor de la capa | regla 1 AGENTS + decisión de diseño 2 de la spec |
+| 5 | Backup con `mysqldump`/método del host (sin deps npm nuevas) | librería npm de dump | constitución 1; `mysqldump` ya viene con MySQL instalado |
+| 6 | Pushes a `master` solo en T7 (si aplica), con trío verde previo | deploy manual con CLI | decisión 6/5 de la spec (Git automático); CLI solo si Vercel la exige (RNF-14, proponer antes) |
+
+## 6. Riesgos, supuestos y "verificar al implementar"
+
+1. **Verificar al implementar:** límites reales de cada candidato (CA-17.2), versión mínima de Node en Vercel (CA-20.5), si el host exige TLS (CA-17.4), si Vercel aplica env vars sin redeploy (CA-21.6), mecanismo de dump del host para `backup.mts` (CA-21.5), existencia de la tarea `ElementalApp-Publica` (CA-22.1).
+2. **Riesgo operativo (caso límite 9):** `pnpm build` local vs `next start` de la Ruta A → protocolo en T7 y T10 (matar puerto antes, re-levar con WMI después si procede, verificar 200).
+3. **Riesgo de datos (T5):** la única tarea con datos reales; si falla, se aborta sin cambios (la BD local sigue operativa); CA-18.6 manda host limpio + reintento completo.
+4. **Supuesto:** el usuario respeta la ventana de no editar en T5 (confirmado en la spec).
+5. **No hay dudas abiertas** (la spec cerró QA con 12/12 resueltas).
+
+---
+
+## 7. Registro de implementación (completar al implementar)
+
+- **T1 — Host elegido: TiDB Cloud Starter (PingCAP)** — compatible MySQL, plan gratuito **sin tarjeta de crédito** (para las 5 primeras instancias). **Evaluación y límites verificados EN VIVO el 07-dic-2026** (las fuentes son las páginas oficiales abiertas ese día; la búsqueda web estaba caída — HTTP 402 —, todo se comprobó abriendo las páginas en el navegador).
+
+  **Evaluación de candidatos (CA-17.1):**
+
+  | Candidato | Fuente verificada en vivo (07-dic-2026) | Resultado |
+  |---|---|---|
+  | **TiDB Cloud Starter** | `docs.pingcap.com/tidbcloud/serverless-limitations/` | **ELEGIDO** — ver límites abajo |
+  | Aiven | `aiven.io/pricing` (FAQ "Does Aiven offer a free plan?") | Descartado — el plan gratis es solo para PostgreSQL, OpenSearch, Kafka y Valkey: **sin MySQL gratis** |
+  | Alwaysdata | `alwaysdata.com/en/offers/` + `help.alwaysdata.com` (docs "Limits", "MariaDB/MySQL", "Which offer should I choose?") | **Reserva** — Free 0 €/mes para siempre: 1 GB SSD, 256 MB RAM, bases MariaDB(MySQL) incluidas, máx. 40 conexiones simultáneas por usuario; sin verificar si pide tarjeta en el registro |
+  | db4free | `db4free.net` | No verificable — la web redirige a una verificación anti-bot (no se comprobó nada; no se afirma nada) |
+  | Filess | `filess.com` | Descartado — el dominio está en venta (servicio caído) |
+  | PlanetScale | `planetscale.com/pricing` | Descartado — **sin plan gratis**: Vitess desde 15 $/mes, Postgres desde 5 $/mes |
+  | Railway | `railway.com/pricing` | Descartado — Free 0 $/mes sin tarjeta existe, pero "Managed databases: No" en Free (MySQL solo autoalojado en contenedor), 0,5 GB RAM/disco por servicio y modelo de créditos de uso; viable pero peor que TiDB |
+  | Clever Cloud | `clever-cloud.com/pricing` | Descartado — solo pago por uso ("free credits" solo para enterprise); no se verificó plan gratis |
+
+  **Límites de TiDB Cloud Starter verificados en vivo (07-dic-2026, `docs.pingcap.com/tidbcloud/`: `serverless-limitations`, `select-cluster-tier`, `secure-connections-to-serverless-clusters`, `configure-serverless-firewall-rules-for-public-endpoints`, `connect-via-standard-connection-serverless`):**
+  - **Storage:** 5 GiB de almacenamiento row-based (+ 5 GiB columnar) por instancia gratis; cuota mensual de 50 millones de Request Units. Al agotar la cuota se **deniegan nuevas conexiones** hasta el inicio del mes siguiente (nuestro uso de unos MB y una decena de consultas queda muy por debajo).
+  - **Conexiones:** hasta **400 concurrentes** por instancia (5.000 solo con spending limit y tarjeta) → `connectionLimit: 5` cabe sobrado (CA-19.4). Conexiones abiertas más de 30 min pueden terminarse (la doc recomienda `max connection lifetime` ~5 min) y el endpoint público tiene idle timeout de 340 s (sin TCP keep-alive) — comportamiento que maneja el pool.
+  - **Sleep:** **no se documenta suspensión por inactividad** en la documentación oficial del Starter (índice `/tidbcloud/starter/llms.txt` consultado en vivo) → sin latencia de despertar; el caso límite 10 no aplica por host.
+  - **TLS:** **obligatorio** en el endpoint público (puerto **4000**, certificados Let's Encrypt; la CA raíz es la del sistema) → **CA-17.4: T3 habilitará TLS en `data/db.ts` (`createPool`), sin tocar SQL**.
+  - **Usuario:** exige el **prefijo de la instancia** en el nombre de usuario (p. ej. `prefijo.root`) — va en `DATABASE_USER`, sin cambios de SQL.
+  - **Firewall:** por defecto `Allow_all_public_connections` permite `0.0.0.0–255.255.255.255` → accesible desde Vercel sin reglas de IP.
+  - **Sin tarjeta de crédito:** verificado en la doc ("To create additional instances, you need to add a credit card"): las primeras 5 instancias Starter son gratis **sin tarjeta**.
+  - **Compatibilidad (CA-17.1 a):** es "MySQL-compatible" según su propia doc; **la prueba real con nuestro SQL sin cambios queda para T3/T6 (CA-17.5)**.
+
+  **Registro de cuenta/BD pendiente (lo hace el usuario):** requiere su email (registro en `https://tidbcloud.com/signup`: Google/GitHub/Microsoft o email+contraseña) → mientras no haya credenciales, **queda PENDIENTE la prueba de red de T1** (`node scripts/db-diagnostic.mjs` con `.env.local` temporal revertido inmediatamente); no se da por hecha. Instrucciones de registro entregadas en el reporte de T1.
+- **T6 — Medición del despertar:** _(pendiente)_ — tiempo anotado vs tiempo máximo de ejecución de Vercel.
+
+---
+
+**Nota de implementación:** calificación total de cada etapa: Etapa 1 ≈ 4/10 (3 tareas, máx. T3) · Etapa 2 ≈ 6/10 en conjunto → descompuesta en 4 tareas (máx. T5 = 5) · Etapa 3 ≈ 3/10 (3 tareas). **Ninguna tarea llega a 10.**
+
+**RF cubiertos:** 17, 18, 19, 20, 21, 22, 23 (7/7).
