@@ -180,7 +180,12 @@ La app corre hoy en el PC (Ruta A: `pnpm start` + Tailscale Funnel) con MySQL lo
   - **Sin tarjeta de crédito:** verificado en la doc ("To create additional instances, you need to add a credit card"): las primeras 5 instancias Starter son gratis **sin tarjeta**.
   - **Compatibilidad (CA-17.1 a):** es "MySQL-compatible" según su propia doc; **la prueba real con nuestro SQL sin cambios queda para T3/T6 (CA-17.5)**.
 
-  **Registro de cuenta/BD pendiente (lo hace el usuario):** requiere su email (registro en `https://tidbcloud.com/signup`: Google/GitHub/Microsoft o email+contraseña) → mientras no haya credenciales, **queda PENDIENTE la prueba de red de T1** (`node scripts/db-diagnostic.mjs` con `.env.local` temporal revertido inmediatamente); no se da por hecha. Instrucciones de registro entregadas en el reporte de T1.
+  **Cierre de T1 — cuenta creada por el usuario (08-dic-2026; credenciales solo en su poder, jamás en estos docs):**
+  - **BD `sistema_propiedad` creada** en TiDB Cloud (`CREATE DATABASE ... CHARACTER SET utf8mb4`, confirmado `utf8mb4` en `information_schema.SCHEMATA`), **vacía (0 tablas)** — correcto: el esquema llega en T3/T4.
+  - **Prueba de red OK (08-dic-2026):** conexión real al endpoint público de la nube → respondió `SHOW DATABASES` (incluye `sistema_propiedad`), `SHOW TABLES` (vacía) y `SELECT VERSION()` → `8.0.11-TiDB-v8.5.3-serverless`. Mecanismo CA-21.4 respetado: `.env.local` apuntó temporalmente a la nube y **quedó revertido byte a byte** (SHA256 idéntico al respaldo en `%TEMP%`).
+  - **TLS confirmado en vivo (CA-17.4):** `scripts/db-diagnostic.mjs` **falla** contra la nube (`Connections using insecure transport are prohibited`) porque no pasa `ssl`; con `ssl: {}` (almacén CA por defecto de Node, certs Let's Encrypt) la conexión funciona **sin descargar la CA** → en T3 se habilitará TLS en `data/db.ts` (`createPool`), única línea posible.
+  - **Firewall / IPs: NO VERIFICABLE desde aquí** (la consola de red es cuenta del usuario). Pendiente de confirmación **antes de T6**: en `tidbcloud.com/tidbs` → instancia → **Settings → Networking → Authorized Networks** debe existir **`Allow_all_public_connections` (0.0.0.0–255.255.255.255)** (las doc indica que es el default de una instancia nueva); si solo estuviera la IP del usuario, hay que añadir el rango abierto para que Vercel (IPs dinámicas) conecte. **No se da por hecho.**
+  - **Estado T1:** **cerrada** (host elegido + límites anotados + BD vacía responde por red + `.env.local` revertido = "Hecho cuando" completo); el firewall queda como **pendiente para T2/T6** anotado arriba.
 - **T6 — Medición del despertar:** _(pendiente)_ — tiempo anotado vs tiempo máximo de ejecución de Vercel.
 
 ---
