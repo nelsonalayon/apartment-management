@@ -17,21 +17,23 @@
   - **Archivos:** `specs/003-nube-vercel/plan.md` (§7 Registro: host + límites); `MEMORY.md` al cierre de etapa. **Ningún archivo de código.**
   - **Verificación:** conexión a la BD vacía OK (p. ej. `node scripts/db-diagnostic.mjs` con `.env.local` **temporal** → **revertir inmediato**, CA-21.4); límites anotados en §7; `git status` limpio.
   - **Hecho cuando:** existe un host elegido con sus límites verificados anotados, la BD vacía responde por red y `.env.local` está revertido.
-  - **Cerrada el 08-dic-2026:** BD `sistema_propiedad` (utf8mb4) creada y vacía; conexión a la nube verificada (TLS obligatorio; `db-diagnostic.mjs` no lo soporta → script temporal fuera del repo); `.env.local` restaurado byte a byte. **Pendiente para T6:** confirmar firewall `Allow_all_public_connections` (0.0.0.0/0) en la consola del usuario — ver `plan.md` §7.
+  - **Cerrada el 08-dic-2026:** BD `sistema_propiedad` (utf8mb4) creada y vacía; conexión a la nube verificada (TLS obligatorio; `db-diagnostic.mjs` no lo soporta → script temporal fuera del repo); `.env.local` restaurado byte a byte. ~~Pendiente firewall para T6~~ → **firewall `Allow_all_public_connections` (0.0.0.0/0) confirmado abierto por el usuario en T2 (08-dic-2026)** — ver `plan.md` §7.
 
-- [ ] **T2 — Proyecto en Vercel con env vars y primer deploy** `RF-20 (CA-20.1, 20.2, 20.5), RF-19 (CA-19.2)` · **3/10**
+- [x] **T2 — Proyecto en Vercel con env vars y primer deploy** `RF-20 (CA-20.1, 20.2, 20.5), RF-19 (CA-19.2)` · **3/10**
   - **Depende de:** T1 (credenciales de BD para las env vars)
   - **Resumen:** con la cuenta Vercel **del usuario** (avisar si no está vinculada a GitHub), importar `github.com/nelsonalayon/apartment-management.git`, crear el proyecto (build estándar `pnpm build`) y definir en el dashboard `SESSION_SECRET` + `DATABASE_HOST/PORT/USER/PASSWORD/NAME` (sin secrets en git ni en docs). Node compatible con Next 16 (verificar la mínima).
   - **Archivos:** ninguno en el repo (`.vercel/` gitignored si se usa CLI); env vars solo en Vercel.
   - **Verificación:** push a `master` → deploy automático; URL `*.vercel.app` → 200 en `/login`; build de Vercel **sin BD** (CA-20.2); `pnpm test` local verde.
   - **Hecho cuando:** la URL de Vercel sirve `/login` (200), el build pasa sin BD y las env vars de CA-19.2 están definidas en el dashboard.
+  - **Cerrada el 08-dic-2026:** `master` despliega automáticamente (commit `ff5ebf3`); https://apartment-management.vercel.app → 200 en `/login`; build de Vercel en verde **sin BD** (CA-20.2); las **6 env vars** confirmadas por el usuario (`SESSION_SECRET` + `DATABASE_HOST/PORT/USER/PASSWORD/NAME`); **firewall `0.0.0.0/0` confirmado abierto** (pendiente de T1 resuelto).
 
-- [ ] **T3 — Compatibilidad inicial: SQL sin cambios contra la nube** `RF-17 (CA-17.5), RF-19 (CA-19.1)` · **4/10**
+- [x] **T3 — Compatibilidad inicial: SQL sin cambios contra la nube** `RF-17 (CA-17.5), RF-19 (CA-19.1)` · **4/10**
   - **Depende de:** T1
   - **Resumen:** cargar **solo el esquema** (volcado sin datos) en la BD de la nube y ejecutar las consultas de `data/db.ts` contra ella **sin tocar el SQL** (`.env.local` temporal + revertir, CA-21.4). Si el host exige TLS: habilitarlo en `data/db.ts` (`createPool` únicamente — CA-17.4, regla 1). Anotar si el límite de conexiones del host es < 5 (entrada para T7).
   - **Archivos:** `data/db.ts` **solo si** exige TLS (configuración de pool, cero cambios en consultas); `.env.local` temporal (revertido).
   - **Verificación:** `pnpm test` · `pnpm lint` · `pnpm build` en verde; si hubo cambio, `git diff data/db.ts` limitado a `createPool`; `.env.local` revertido; `git status` sin volcados.
   - **Hecho cuando:** todas las consultas responden con el SQL intacto y el trío está verde. *(El E2E completo de CA-17.5 se cumple en T6.)*
+  - **Cerrada el 08-dic-2026:** esquema (solo DDL) cargado en TiDB **sin adaptaciones** (5 tablas, 8 FKs); TLS por **detección de host** en `createPool` (sin env var nueva — el usuario no añade nada en Vercel); **6/6 funciones de `data/db.ts` OK contra la nube** con SQL intacto (test temporal borrado, `.env.local` revertido byte a byte); `pnpm test` 100/100 · `lint` 0 · `build` OK (también con BD local inaccesible); local intacto (login/dashboard/101, móvil 360); 200 local + 200 público. Detalle en `plan.md` §7.
 
 **Cierre Etapa 1:** host elegido + BD vacía + Vercel en línea + SQL verificado; trío verde; Ruta A y BD local intactas; MEMORY actualizado → **aprobación del usuario**.
 

@@ -21,6 +21,14 @@ const pool = mysql.createPool({
   // DATE → "YYYY-MM-DD" (lo espera lib/format.ts, sin desfases de zona horaria).
   dateStrings: true,
   connectionLimit: 5,
+  // TLS condicional (CA-17.4): la nube (TiDB Cloud) exige TLS en su endpoint
+  // público; el MySQL local usa certificado self-signed que se rechazaría.
+  // Se decide por el host → sin variables nuevas: mismo código en local y en
+  // Vercel (CA-19.1). Solo createPool: ninguna consulta cambia (CA-17.5).
+  ...(!!process.env.DATABASE_HOST &&
+  !["localhost", "127.0.0.1", "::1"].includes(process.env.DATABASE_HOST)
+    ? { ssl: {} }
+    : {}),
 });
 
 /** Fila de la tabla `apartamento` (ya con los alias de la query). */
