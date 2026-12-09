@@ -43,12 +43,13 @@
 
 > Avisar al usuario de la **ventana de corte**: no editar hasta que T5 lo indique.
 
-- [ ] **T4 — Volcado y prueba en seco de la carga** `RF-18 (CA-18.1–18.4)` · **3/10**
+- [x] **T4 — Volcado y prueba en seco de la carga** `RF-18 (CA-18.1–18.4)` · **3/10**
   - **Depende de:** T1
   - **Resumen:** verificar tablas reales con `node scripts/db-diagnostic.mjs`; volcado completo (esquema + datos) de `sistema_propiedad` en `/backups/` (gitignored); **carga en una BD de prueba** del host nube + verificación de integridad allí (conteos, `pin_hash` byte a byte, `link_consignacion`/`numeroInmueble`, cuotas/pagos/extras).
   - **Archivos:** `/backups/*.sql` (fuera de git); `MEMORY.md` al cierre. **Sin código.**
   - **Verificación:** `node scripts/db-diagnostic.mjs` (tablas confirmadas) → carga en BD de prueba → conteos y hashes idénticos; `git status` sin volcados (CA-18.3) ni secrets (CA-18.4).
   - **Hecho cuando:** el volcado carga completo en la BD de prueba y la verificación CA-18.2 pasa allí.
+  - **Cerrada el 08-dic-2026:** tablas confirmadas con `db-diagnostic.mjs` (2/58/40/9/4); volcado completo en `backups/sistema_propiedad_T4_2026-12-08.sql` (13.295 bytes, ignorado por git); BD de prueba **`sistema_propiedad_prueba`** creada en TiDB y cargada **a la primera** (sin fallas → CA-18.6 no aplicó); **CA-18.2 OK** con script temporal fuera del repo: 5/5 tablas filas idénticas (0 distintas), **`pin_hash` byte a byte idéntico**, `link_consignacion`/`numeroInmueble`/valores iguales; producción `sistema_propiedad` **sin tocar (0 filas)**; `pnpm test` 100/100; `.env.local` no se tocó. Detalle en `plan.md` §7.
 
 - [ ] **T5 — Ventana de corte: carga real en producción** `RF-18 (CA-18.5, 18.6)` · **5/10** *(la más alta)*
   - **Depende de:** T4

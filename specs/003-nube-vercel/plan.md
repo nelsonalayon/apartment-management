@@ -192,6 +192,25 @@ La app corre hoy en el PC (Ruta A: `pnpm start` + Tailscale Funnel) con MySQL lo
   - **Queries contra la nube (CA-17.5, SQL intacto):** patrón CA-21.4 — `.env.local` temporal a la nube (respaldo previo en `%TEMP%`) → test temporal **`data/db-cloud.integration.test.ts`** (vitest; **ejecutado 6/6 OK y BORRADO**; jamás se commitea — CA-21.2) → **revertido byte a byte** (SHA256 idéntico al respaldo). Resultados: **`getApartments` ✓, `getUsers` ✓, `getUserById` ✓, `getUserPinHash` ✓, `getInstallments` (LEFT JOIN) ✓, `getExtraPayments` ✓** — todas respondieron con **respuestas vacías (esperado: la BD de la nube aún no tiene filas; los datos llegan en T5)**. El E2E completo de CA-17.5 queda para T6.
   - **Pool (CA-19.4):** límite TiDB Cloud Starter = **400 conexiones concurrentes** (verificado en T1) ≫ `connectionLimit: 5` → **T7 no hará falta salvo que el E2E (T6) lo diga**.
   - **Verificación:** `pnpm test` **100/100** · `pnpm lint` **0 errores** · `pnpm build` OK **y también con la BD local inaccesible** (CA-20.2); protocolo caso límite 9 completo (matar puerto 3000 → 2 builds → re-levar con WMI → **200 local + 200 público** vía DoH + `--resolve`); local intacto: login PIN + dashboard + `/apartment/101` contra la **BD local** (MCP, móvil 360 sin overflow, consola sin errores); `git status` sin volcados ni secrets.
+- **T4 — Volcado y prueba en seco (cerrada el 08-dic-2026) — CA-18.1–18.4 en verde:**
+  - **Tablas reales verificadas** con `node scripts/db-diagnostic.mjs` (BD local `sistema_propiedad`): `apartamento` 2 · `persona` 4 · `cuotas` 58 · `pagos` 40 · `pagos_adicionales` 9.
+  - **Volcado completo (esquema + datos):** `mysqldump --single-transaction` → **`backups/sistema_propiedad_T4_2026-12-08.sql`** (13.295 bytes; `/backups/` gitignored → **nunca en git** — CA-18.3; sin secrets en docs — CA-18.4). Contiene PINs hashashos y datos reales.
+  - **BD de prueba:** `sistema_propiedad_prueba` creada en TiDB (utf8mb4) y cargada con `mysql.exe --ssl-mode=REQUIRED` → **un solo intento, exit 0** (no aplicó CA-18.6); la BD de producción `sistema_propiedad` **no se tocó** (verificada después: 5 tablas, **0 filas**).
+  - **Método de verificación CA-18.2:** script temporal **fuera del repo** (`%TEMP%\opencode\t4-integrity.mjs`) que conecta a ambas BDs (local por `.env.local` en solo lectura; nube con credenciales del script temporal de T1 — **`.env.local` no se modificó**) y compara `SELECT *` completo por tabla ordenado por PK, con claves normalizadas (independiente del orden de columnas).
+  - **Resultado tabla por tabla (local vs prueba):**
+
+    | Tabla | Filas local | Filas prueba | Filas distintas | Estado |
+    |---|---|---|---|---|
+    | `apartamento` | 2 | 2 | 0 | OK |
+    | `persona` | 4 | 4 | 0 | OK |
+    | `cuotas` | 58 | 58 | 0 | OK |
+    | `pagos` | 40 | 40 | 0 | OK |
+    | `pagos_adicionales` | 9 | 9 | 0 | OK |
+
+    - **`persona.pin_hash`: byte a byte idéntico** en las 4 personas ✓
+    - **`apartamento`:** `link_consignacion` igual (1738900000239 / 1738900000654), `numeroInmueble` igual (01-1116 / 02-1116), `Valor_apartamento`/`cuota_inicial` iguales ✓
+    - **`cuotas`/`pagos`/`pagos_adicionales`:** todas las columnas de todas las filas iguales ✓
+  - **Verificación:** `pnpm test` **100/100**; `git status` sin volcados ni secrets (el dump queda ignorado por `.gitignore:44 /backups/`); **cero cambios de código**.
 - **T6 — Medición del despertar:** _(pendiente)_ — tiempo anotado vs tiempo máximo de ejecución de Vercel.
 
 ---
