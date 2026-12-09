@@ -51,12 +51,13 @@
   - **Hecho cuando:** el volcado carga completo en la BD de prueba y la verificación CA-18.2 pasa allí.
   - **Cerrada el 08-dic-2026:** tablas confirmadas con `db-diagnostic.mjs` (2/58/40/9/4); volcado completo en `backups/sistema_propiedad_T4_2026-12-08.sql` (13.295 bytes, ignorado por git); BD de prueba **`sistema_propiedad_prueba`** creada en TiDB y cargada **a la primera** (sin fallas → CA-18.6 no aplicó); **CA-18.2 OK** con script temporal fuera del repo: 5/5 tablas filas idénticas (0 distintas), **`pin_hash` byte a byte idéntico**, `link_consignacion`/`numeroInmueble`/valores iguales; producción `sistema_propiedad` **sin tocar (0 filas)**; `pnpm test` 100/100; `.env.local` no se tocó. Detalle en `plan.md` §7.
 
-- [ ] **T5 — Ventana de corte: carga real en producción** `RF-18 (CA-18.5, 18.6)` · **5/10** *(la más alta)*
+- [x] **T5 — Ventana de corte: carga real en producción** `RF-18 (CA-18.5, 18.6)` · **5/10** *(la más alta)*
   - **Depende de:** T4
   - **Resumen:** usuario avisado de no editar → (1) volcado de corte, (2) carga en la BD **producción** de la nube (limpia), (3) verificar CA-18.2, (4) **último volcado de lo cambiado en local → cargarlo también en la nube** (no-op si nadie editó), (5) informar al usuario para cambiar Workbench. Si falla a mitad → **BD destino limpia + reintento completo** (CA-18.6).
   - **Archivos:** `/backups/*.sql` (gitignored); registro en `MEMORY.md`. **Sin código.**
   - **Verificación:** conteos y hashes de producción idénticos a la BD local; ventana en minutos; `git status` limpio.
   - **Hecho cuando:** la BD de la nube contiene los datos reales verificados (CA-18.2) y el usuario ya puede apuntar Workbench (confirmación formal en T9). Si algo falla: se aborta sin cambios y la BD local sigue operativa.
+  - **Cerrada el 08-dic-2026:** ventana **19:17:42 → 19:19:29 (2 min)**; volcado de corte → carga en producción **al 1er intento** (CA-18.6 no aplicó) → **CA-18.2 OK: 0 diferencias** en las 5 tablas (2/4/58/40/9, `pin_hash` byte a byte, `link_consignacion`/`numeroInmueble` iguales) → volcado final **idéntico** al de corte = **no-op**. Producción = fuente de datos real; local queda como respaldo. Detalle en `plan.md` §7.
 
 - [ ] **T6 — E2E completo contra Vercel + medición obligatoria del despertar** `RF-23 (CA-23.2–23.4), RF-20 (CA-20.3, 20.6), RF-17 (CA-17.5)` · **4/10**
   - **Depende de:** T5

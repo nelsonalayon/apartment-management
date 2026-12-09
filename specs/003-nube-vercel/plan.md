@@ -211,6 +211,23 @@ La app corre hoy en el PC (Ruta A: `pnpm start` + Tailscale Funnel) con MySQL lo
     - **`apartamento`:** `link_consignacion` igual (1738900000239 / 1738900000654), `numeroInmueble` igual (01-1116 / 02-1116), `Valor_apartamento`/`cuota_inicial` iguales ✓
     - **`cuotas`/`pagos`/`pagos_adicionales`:** todas las columnas de todas las filas iguales ✓
   - **Verificación:** `pnpm test` **100/100**; `git status` sin volcados ni secrets (el dump queda ignorado por `.gitignore:44 /backups/`); **cero cambios de código**.
+- **T5 — Ventana de corte (cerrada el 08-dic-2026) — datos reales en producción (CA-18.5/18.6):**
+  - **Ventana: inicio 19:17:42 → fin 19:19:29 = 2 min** (objetivo "minutos" cumplido). Usuario avisado de no editar durante toda la ventana (confirmado).
+  - **(1) Volcado de corte:** `mysqldump --single-transaction --add-drop-table --set-gtid-purged=OFF` → `backups/sistema_propiedad_T5-corte_2026-12-08.sql` (13.295 bytes, gitignored).
+  - **(2) Carga en producción** (`sistema_propiedad`, que estaba limpia con 0 filas): `mysql.exe --ssl-mode=REQUIRED` → **exit 0 al PRIMER intento** → **CA-18.6 no aplicó** (0 reintentos; nunca hubo datos parciales).
+  - **(3) CA-18.2 local vs producción (método de T4, script temporal `%TEMP%\opencode\t5-integrity.mjs`, `SELECT *` por PK con claves normalizadas):**
+
+    | Tabla | Local | Producción | Filas distintas |
+    |---|---|---|---|
+    | `apartamento` | 2 | 2 | 0 |
+    | `persona` | 4 | 4 | 0 |
+    | `cuotas` | 58 | 58 | 0 |
+    | `pagos` | 40 | 40 | 0 |
+    | `pagos_adicionales` | 9 | 9 | 0 |
+
+    `pin_hash` **byte a byte idéntico** (4/4) ✓ · `link_consignacion` iguales (1738900000239/1738900000654) ✓ · `numeroInmueble` iguales (01-1116/02-1116) ✓ · valores de `apartamento` iguales ✓ → **0 diferencias en total**.
+  - **(4) Último volcado (`T5-final`) vs corte:** SHA256 del contenido (excluida solo la línea de timestamp `-- Dump completed on`) **idéntico** → **NO-OP anotado**: nadie editó en la ventana, no hubo nada que recargar (CA-18.5 lo prevé).
+  - **(5) Cierre:** `pnpm test` 100/100; `git status` sin volcados ni secrets; **cero código**; `.env.local` no se tocó. La **BD local queda como respaldo/copia de seguridad**; la de producción es la operativa (Workbench → T9).
 - **T6 — Medición del despertar:** _(pendiente)_ — tiempo anotado vs tiempo máximo de ejecución de Vercel.
 
 ---
