@@ -26,11 +26,6 @@ import {
 export default function Home() {
   return (
     <>
-      <div className="flex flex-col gap-1.5">
-        <p className="text-muted-foreground">
-          Estado de los pagos de los apartamentos 
-        </p>
-      </div>
 
       <Suspense fallback={<DashboardLoading />}>
         <DashboardContent />
@@ -93,7 +88,7 @@ async function DashboardContent() {
 
       {/* ---------- Apartamentos ---------- */}
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold tracking-tight">Apartamentos</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Haz click en cada apartamento para ver detalles</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {apartmentSummaries.map((summary) => {
             const proxima = getNextPayment(
