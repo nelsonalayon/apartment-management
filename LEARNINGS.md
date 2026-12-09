@@ -134,3 +134,23 @@ PC, no con git (se recrea con un comando en una PC nueva).
   `Start-ScheduledTask -TaskName "ElementalApp-Publica"` (lanzarla a mano).
 - **Ver más:** [Microsoft: Register-ScheduledTask](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/register-scheduledtask)
   · [Microsoft: schtasks create](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create)
+
+## Quiero estudiar y aprender todo sobre cookies, ¿cómo se hicieron en este proyecto?
+
+**Por qué importa:** una cookie es un par clave/valor que el navegador guarda y
+reenvía solo en cada petición al mismo dominio: es el "estado" de un protocolo
+HTTP sin estado. Lo importante son sus atributos: `httpOnly` (el JS no la lee →
+anti-XSS), `sameSite` (anti-CSRF), `secure` (solo HTTPS) y `maxAge`. La sesión
+se **firma** con HMAC-SHA256 para detectar manipulación —no se cifra, porque el
+contenido no es secreto, solo íntegro— y como el estado vive en la cookie, no en
+memoria del servidor, funciona igual en serverless (estado cero).
+
+- **En el proyecto:** `lib/session.ts` crea la cookie `session` de 30 días
+  (httpOnly + lax + secure en producción) con `SESSION_SECRET` solo de env;
+  `lib/auth.ts` firma/verifica (`signSession`/`verifySession`) y aparte hashea el
+  PIN con scrypt; `app/actions/auth.ts` la crea/borra en los Server Actions.
+- **Prueba:** F12 → Application → Cookies → cambia un byte de `session` y
+  recarga → te manda a `/login` (la firma ya no coincide).
+- **Ver más:** [Next.js: cookies()](https://nextjs.org/docs/app/api-reference/functions/cookies)
+  · [MDN: HTTP cookies](https://developer.mozilla.org/es/docs/Web/HTTP/Guides/Cookies)
+  · [OWASP: Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
