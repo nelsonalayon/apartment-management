@@ -25,7 +25,7 @@
   - **Archivos:** ninguno en el repo (`.vercel/` gitignored si se usa CLI); env vars solo en Vercel.
   - **Verificación:** push a `master` → deploy automático; URL `*.vercel.app` → 200 en `/login`; build de Vercel **sin BD** (CA-20.2); `pnpm test` local verde.
   - **Hecho cuando:** la URL de Vercel sirve `/login` (200), el build pasa sin BD y las env vars de CA-19.2 están definidas en el dashboard.
-  - **Cerrada el 08-dic-2026:** `master` despliega automáticamente (commit `ff5ebf3`); https://apartment-management.vercel.app → 200 en `/login`; build de Vercel en verde **sin BD** (CA-20.2); las **6 env vars** confirmadas por el usuario (`SESSION_SECRET` + `DATABASE_HOST/PORT/USER/PASSWORD/NAME`); **firewall `0.0.0.0/0` confirmado abierto** (pendiente de T1 resuelto).
+  - **Cerrada el 08-dic-2026:** `master` despliega automáticamente (commit `ff5ebf3`); https://apartment-management.vercel.app → 200 en `/login` *(corregido en T6: esa URL servía una app ajena; la **URL oficial** es `https://apartment-management-gray.vercel.app`)*; build de Vercel en verde **sin BD** (CA-20.2); las **6 env vars** confirmadas por el usuario (`SESSION_SECRET` + `DATABASE_HOST/PORT/USER/PASSWORD/NAME`); **firewall `0.0.0.0/0` confirmado abierto** (pendiente de T1 resuelto).
 
 - [x] **T3 — Compatibilidad inicial: SQL sin cambios contra la nube** `RF-17 (CA-17.5), RF-19 (CA-19.1)` · **4/10**
   - **Depende de:** T1
@@ -59,12 +59,13 @@
   - **Hecho cuando:** la BD de la nube contiene los datos reales verificados (CA-18.2) y el usuario ya puede apuntar Workbench (confirmación formal en T9). Si algo falla: se aborta sin cambios y la BD local sigue operativa.
   - **Cerrada el 08-dic-2026:** ventana **19:17:42 → 19:19:29 (2 min)**; volcado de corte → carga en producción **al 1er intento** (CA-18.6 no aplicó) → **CA-18.2 OK: 0 diferencias** en las 5 tablas (2/4/58/40/9, `pin_hash` byte a byte, `link_consignacion`/`numeroInmueble` iguales) → volcado final **idéntico** al de corte = **no-op**. Producción = fuente de datos real; local queda como respaldo. Detalle en `plan.md` §7.
 
-- [ ] **T6 — E2E completo contra Vercel + medición obligatoria del despertar** `RF-23 (CA-23.2–23.4), RF-20 (CA-20.3, 20.6), RF-17 (CA-17.5)` · **4/10**
+- [x] **T6 — E2E completo contra Vercel + medición obligatoria del despertar** `RF-23 (CA-23.2–23.4), RF-20 (CA-20.3, 20.6), RF-17 (CA-17.5)` · **4/10**
   - **Depende de:** T5
   - **Resumen:** E2E contra `*.vercel.app` con scripts temporales fuera del repo (`%TEMP%\opencode\`, patrón de specs 001/002): login con PIN, dashboard, `/apartment/101`, `/apartment/202` con href = `link_consignacion`, logout, sin sesión → login; cookie `Secure` persiste tras recargar; móvil 360 sin scroll horizontal; **medir y anotar el tiempo del primer acceso tras inactividad** (obligatorio, caso límite 10); uso continuado varios minutos **sin errores de pool** (CA-19.4).
   - **Archivos:** scripts E2E **fuera del repo**; medición anotada en `plan.md` §7 / `MEMORY.md`. **Sin cambios de código** (salvo lo que T7 determine).
   - **Verificación:** checklist CA-23.2/23.3 completo; tiempo anotado vs timeout de Vercel; sin `PoolAcquireTimeout`/"Too many connections"; si la BD no responde → RF-11 (CA-23.4), nunca datos vacíos.
   - **Hecho cuando:** todos los checks en verde, el despertar está medido y anotado, y el pool aguanta el uso continuado.
+  - **Cerrada el 09-dic-2026:** contra la **URL oficial nueva `https://apartment-management-gray.vercel.app`** (la de Etapa 1 servía una app ajena; el intento anterior se paró en el paso 0 — ver detalle en `plan.md` §7): **todo el checklist en verde** (login PIN 7452, datos reales Torre 1 `$111.349.999`/`$22.666.440`, href `1738900000239`/`1738900000654`, breadcrumb/columna "Responsable"/"Próxima", `Secure; HttpOnly; SameSite=lax`, sesión persistente, móvil 360 **0 px** de desborde, consola sin errores). **Despertar medido:** >12 min inactividad → **TTFB 0,359 s / total 3,250 s** vs límite Hobby **300 s** (≈1,1 %); caliente 0,67 s. **Pool:** ≈25 min de uso continuado (60 peticiones HTTP + navegador) → 0 fallos → **T7 no hace falta**. `pnpm test` 100/100, **cero código**.
 
 - [ ] **T7 — Ajustar `connectionLimit` si el E2E lo exige** `RF-19 (CA-19.4)` · **2/10** *(condicional)*
   - **Depende de:** T6 (o el límite anotado en T1)
