@@ -67,12 +67,13 @@
   - **Hecho cuando:** todos los checks en verde, el despertar está medido y anotado, y el pool aguanta el uso continuado.
   - **Cerrada el 09-dic-2026:** contra la **URL oficial nueva `https://apartment-management-gray.vercel.app`** (la de Etapa 1 servía una app ajena; el intento anterior se paró en el paso 0 — ver detalle en `plan.md` §7): **todo el checklist en verde** (login PIN 7452, datos reales Torre 1 `$111.349.999`/`$22.666.440`, href `1738900000239`/`1738900000654`, breadcrumb/columna "Responsable"/"Próxima", `Secure; HttpOnly; SameSite=lax`, sesión persistente, móvil 360 **0 px** de desborde, consola sin errores). **Despertar medido:** >12 min inactividad → **TTFB 0,359 s / total 3,250 s** vs límite Hobby **300 s** (≈1,1 %); caliente 0,67 s. **Pool:** ≈25 min de uso continuado (60 peticiones HTTP + navegador) → 0 fallos → **T7 no hace falta**. `pnpm test` 100/100, **cero código**.
 
-- [ ] **T7 — Ajustar `connectionLimit` si el E2E lo exige** `RF-19 (CA-19.4)` · **2/10** *(condicional)*
+- [x] **T7 — Ajustar `connectionLimit` si el E2E lo exige** `RF-19 (CA-19.4)` · **2/10** *(condicional)*
   - **Depende de:** T6 (o el límite anotado en T1)
   - **Resumen:** **solo si** el límite del host es menor que 5 o T6 mostró errores de pool: ajustar `connectionLimit` en `data/db.ts` (única capa, regla 1). Si no hace falta → no tocar código, registrar "no hubo que ajustar".
   - **Archivos posibles:** `data/db.ts` (un valor); push a `master` solo con trío verde previo (CA-20.1).
   - **Verificación:** `pnpm test` · `pnpm lint` · `pnpm build` (protocolo caso límite 9: matar puerto 3000 → build → **re-levar `pnpm start` con WMI** si la Ruta A sigue viva, verificar 200 local + público); `git diff` limitado al valor; re-E2E breve sin errores de pool.
   - **Hecho cuando:** el pool respeta el límite del host verificado por E2E (CA-19.4) y el trío está verde (o está registrado que no hizo falta cambio).
+  - **Cerrada el 09-dic-2026 como no necesaria:** el E2E de T6 aguantó ≈25 min y 60 peticiones sin un solo error de pool (`PoolAcquireTimeout`/"Too many connections") con `connectionLimit: 5` actual (TiDB permite 400) → **cero cambios de código**; el valor se mantiene. CA-19.4 cubierto por la verificación de T6.
 
 **Cierre Etapa 2:** datos en la nube verificados (T5), E2E completo con despertar medido (T6), pool estable (T7), trío verde → **aprobación del usuario**.
 

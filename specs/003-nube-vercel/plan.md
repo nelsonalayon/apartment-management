@@ -97,7 +97,7 @@ La app corre hoy en el PC (Ruta A: `pnpm start` + Tailscale Funnel) con MySQL lo
   - **Riesgo operativo (caso límite 9):** antes de `pnpm build` local, **matar el puerto 3000**; si la Ruta A aún está viva, **re-levar `pnpm start` después** (método WMI de MEMORY) y verificar 200 local + público, o el sitio local queda caído.
   - **Verificación / criterio de salida:** si hubo cambio: `git diff` limitado a `connectionLimit`, trío en verde, re-E2E breve sin errores de pool; si no: una línea de registro. Re-ejecución de la medición del despertar solo si cambió algo relevante.
 
-**Cierre de Etapa 2:** datos reales en la nube (CA-18.2), E2E completo verde con despertar medido (CA-23.2/23.3), pool estable (CA-19.4), `pnpm test`/`lint`/`build` verdes. → Revisión y aprobación del usuario (el usuario también confirma el cambio de Workbench aquí o en T9).
+**Cierre de Etapa 2 (09-dic-2026 — CERRADA, aprobación del usuario concedida):** T4–T7 completas — datos reales en la nube (CA-18.2, 0 diferencias), E2E completo verde con despertar medido (CA-23.2/23.3: TTFB 0,359 s vs límite 300 s), pool estable **sin ajuste** (T7 cerrada como no necesaria: E2E ≈25 min / 60 peticiones sin errores con `connectionLimit: 5`, CA-19.4), `pnpm test` 100/100 y cero código. → **Falta:** aprobación formal de la Etapa 3 (el usuario también confirma el cambio de Workbench en T9).
 
 ---
 
@@ -238,6 +238,9 @@ La app corre hoy en el PC (Ruta A: `pnpm start` + Tailscale Funnel) con MySQL lo
   - **CA-23.4 (RF-11):** componente `components/apartment/data-error.tsx` ("No se pudieron cargar los datos" con reintento) **presente en código**; el **drill en vivo no se simuló** (exigiría romper la BD de producción o el código — prohibido en T6); en las 70+ peticiones del E2E **nunca hubo datos vacíos** ni RF-11 (la BD respondió siempre).
   - **CA-20.6:** rate limit de login **por instancia** (estado efímero en serverless) — limitación aceptada y documentada, sin store externo (sin cambios).
   - **Verificación:** `pnpm test` **100/100**; **cero código** (SQL intacto → CA-17.5; build/lint sin tocar: sin cambios y para no chocar con `next start` de la Ruta A); scripts E2E y cookie de sesión **solo en `%TEMP%\opencode\`** (CA-18.3/18.4: nada en el repo); `git status` sin volcados ni secrets; Ruta A (puerto 3000) intacta.
+- **T7 — Ajuste de pool (cerrada el 09-dic-2026 como NO NECESARIA) — RF-19 (CA-19.4):**
+  - El E2E de T6 aguantó **≈25 min de uso continuado y 60 peticiones HTTP** (más el navegador) **sin un solo error** de pool (`PoolAcquireTimeout` / "Too many connections") con el **`connectionLimit: 5` actual**; TiDB Cloud Starter permite **400 conexiones concurrentes** (T1) → el valor se **mantiene**.
+  - **Cero cambios de código** (condición de "solo si": no se superó el límite del host ni hubo errores en T6) → CA-19.4 queda cubierto por la verificación de T6; sin push propio, sin re-E2E y sin el protocolo del caso límite 9 (no hubo build que ejecutar).
 
 ---
 
