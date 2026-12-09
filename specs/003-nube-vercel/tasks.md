@@ -81,12 +81,13 @@
 
 ## Etapa 3 — Cierre · APROBACIÓN DEL USUARIO OBLIGATORIA
 
-- [ ] **T8 — Script de respaldo manual `scripts/backup.mts`** `RF-21 (CA-21.5)` · **3/10**
+- [x] **T8 — Script de respaldo manual `scripts/backup.mts`** `RF-21 (CA-21.5)` · **3/10**
   - **Depende de:** T6 (la nube ya es producción)
   - **Resumen:** script que vuelca la **BD de la nube** a `/backups/` a petición del usuario, **sin automatizar** (sin cron). Mecanismo: `mysqldump` (cliente ya instalado) o el del host — verificar al implementar; sin dependencias npm nuevas sin justificar (RNF-14).
   - **Archivos:** `scripts/backup.mts` (nuevo); quizá `README.md` (uso en una línea).
   - **Verificación:** ejecutarlo una vez a mano → volcado en `/backups/` que **no** aparece en `git status`; `pnpm test` · `pnpm lint` · `pnpm build` verdes.
   - **Hecho cuando:** el script produce un volcado válido de la BD nube en `/backups/` y el trío está verde.
+  - **Cerrada el 09-dic-2026:** `scripts/backup.mts` (mysqldump ya instalado, **cero deps npm nuevas**; contraseña por `MYSQL_PWD` y nunca en argv; volcado vía `.tmp` → rename, nunca queda un `.sql` parcial). **Prueba única a mano contra la nube:** `backups/sistema_propiedad_2026-12-09_10-52-29.sql` (13.626 bytes; 5 tablas con 2/4/58/40/9 filas = producción) → **no** aparece en `git status` (`.gitignore:44`). Al implementar se verificó que TiDB **rechaza `--single-transaction`** (error 1305 `SAVEPOINT sp does not exist`) → en nube: `--skip-lock-tables --skip-add-locks --ssl-mode=REQUIRED`; en local se conserva `--single-transaction` (método T4/T5). `.env.local` apuntó a TiDB **solo durante la prueba** y quedó **revertido byte a byte** (SHA256 idéntico, CA-21.4). Trío: `pnpm test` **100/100** · `pnpm lint` **0 errores** (18 warnings preexistentes, 0 del script) · `pnpm build` **OK** (el puerto 3000 ya estaba caído al entrar → nada que matar ni re-levar; no se levantó para no tocar la Ruta A). README: la nota de uso queda para T10 (ya la tiene asignada).
 
 - [ ] **T9 — Confirmar Workbench contra la BD de la nube** `RF-21 (CA-21.7)` · **2/10**
   - **Depende de:** T5 (datos en la nube)
